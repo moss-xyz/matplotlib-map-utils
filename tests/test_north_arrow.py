@@ -143,3 +143,88 @@ def test_drawing_twice_is_stable(new_map, pixels):
     fig, ax = new_map(**AWAY)
     north_arrow(ax, rotation={"crs": 3520, "reference": "center"})
     assert numpy.array_equal(pixels(fig), pixels(fig))
+
+### PART ZORDER ###
+
+@pytest.fixture
+def drawn_parts(monkeypatch):
+    """Records (part_name, bbox) in the exact order leaf artists are painted."""
+    calls = []
+    orig_poly = matplotlib.patches.Polygon.draw
+    orig_text = matplotlib.text.Text.draw
+
+    def _poly(self, renderer):
+        calls.append(("base" if self.get_path_effects() else "fancy", self.get_window_extent(renderer).bounds))
+        return orig_poly(self, renderer)
+
+    def _text(self, renderer):
+        if self.get_text():
+            calls.append(("label", self.get_window_extent(renderer).bounds))
+        return orig_text(self, renderer)
+
+    monkeypatch.setattr(matplotlib.patches.Polygon, "draw", _poly)
+    monkeypatch.setattr(matplotlib.text.Text, "draw", _text)
+
+    def _run(fig):
+        calls.clear()
+        fig.canvas.draw()
+        return list(calls)
+
+    return _run
+
+@pytest.mark.parametrize("zorders, expected", [
+    ({}, ["base", "fancy", "label"]),
+    ({"base": 10, "fancy": 10, "label": 10}, ["base", "fancy", "label"]),
+    ({"base": 200, "fancy": 99, "label": 99}, ["fancy", "label", "base"]),
+    ({"base": 98, "fancy": -1, "label": 99}, ["fancy", "base", "label"]),
+    ({"base": 98, "fancy": 99, "label": -1}, ["label", "base", "fancy"]),
+    ({"base": 10, "label": 20, "fancy": 30}, ["base", "label", "fancy"]),
+    ({"base": 30, "fancy": 20, "label": 10}, ["label", "fancy", "base"]),
+])
+def test_part_zorder_controls_draw_order(new_map, drawn_parts, zorders, expected):
+    kwargs = {part: {"zorder": z} for part, z in zorders.items()}
+    fig, ax = new_map(figsize=(2.5, 2.5))
+    north_arrow(ax, location="center", **kwargs)
+    assert [name for name, _ in drawn_parts(fig)] == expected
+
+@pytest.mark.parametrize("position", ["top", "bottom", "left", "right"])
+def test_part_zorder_preserves_label_layout(new_map, drawn_parts, position):
+    fig_default, ax = new_map(figsize=(2.5, 2.5))
+    north_arrow(ax, location="center", label={"position": position, "zorder": 99})
+    default_boxes = dict(drawn_parts(fig_default))
+
+    fig_behind, ax = new_map(figsize=(2.5, 2.5))
+    north_arrow(ax, location="center", label={"position": position, "zorder": -1})
+    behind_parts = drawn_parts(fig_behind)
+
+    assert behind_parts[0][0] == "label"
+    for part, bounds in behind_parts:
+        assert bounds == pytest.approx(default_boxes[part])
+
+def test_part_zorder_without_label_or_with_base_hidden(new_map, drawn_parts):
+    fig_no_label, ax = new_map(figsize=(2.5, 2.5))
+    north_arrow(ax, location="center", label=False, base={"zorder": 10}, fancy={"zorder": 5})
+    assert [name for name, _ in drawn_parts(fig_no_label)] == ["fancy", "base"]
+
+    fig_no_base, ax = new_map(figsize=(2.5, 2.5))
+    north_arrow(ax, location="center", base=False, fancy={"zorder": 20}, label={"zorder": 10})
+    assert [name for name, _ in drawn_parts(fig_no_base)] == ["label", "fancy"]
+
+def test_part_zorder_works_with_class_setter_and_rotation(new_map, drawn_parts):
+    fig, ax = new_map(**AWAY)
+    arrow = NorthArrow(location="center", rotation={"degrees": 35})
+    arrow.base = {"zorder": 200}
+    arrow.label = {"zorder": 10}
+    arrow.fancy = {"zorder": 50}
+    ax.add_artist(arrow)
+    assert [name for name, _ in drawn_parts(fig)] == ["label", "fancy", "base"]
+
+def test_label_behind_base_pixel_order_is_distinct(new_map, pixels):
+    # Verify actual rasterized pixels, not just draw() call order.
+    fig_front, ax = new_map(figsize=(2.5, 2.5))
+    north_arrow(ax, location="center", base={"facecolor": "white", "edgecolor": "black", "zorder": 10},
+                fancy={"zorder": 20}, label={"stroke_width": 40, "stroke_color": "red", "zorder": 30})
+    fig_back, ax = new_map(figsize=(2.5, 2.5))
+    north_arrow(ax, location="center", base={"facecolor": "white", "edgecolor": "black", "zorder": 10},
+                fancy={"zorder": 20}, label={"stroke_width": 40, "stroke_color": "red", "zorder": -1})
+    assert not numpy.array_equal(pixels(fig_front), pixels(fig_back))

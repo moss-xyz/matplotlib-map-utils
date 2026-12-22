@@ -293,6 +293,11 @@ def north_arrow(ax, draw=True, size: str=None, location: nat.Location="upper rig
     if _shadow:
         base_artist.set_path_effects([matplotlib.patheffects.withSimplePatchShadow(**_shadow)])
     
+    # Build the leaf draw list in default order: base (0), fancy (1), label (2).
+    # Equal zorders keep this order; differing zorders reorder painting without
+    # changing VPacker/HPacker layout order.
+    layered_artists = [(0, base_artist)]
+
     # With our base arrow "done", we can add it to scale_box
     # which transforms our coordinates, multiplied by the scale factor, to inches
     # so a line from (0,0) to (0,1) would be 1 inch long, and from (0,0) to (0,0.5) half an inch, etc.
@@ -305,6 +310,7 @@ def north_arrow(ax, draw=True, size: str=None, location: nat.Location="upper rig
         fancy_artist = matplotlib.patches.Polygon(_fancy["coords"] * _scale, closed=True, visible=bool(_fancy), **_del_keys(_fancy, ["coords"]))
         # It is also added to the scale_box so it is scaled in-line
         scale_box.add_artist(fancy_artist)
+        layered_artists.append((1, fancy_artist))
     
     ## LABEL ##
     # The final artist is for the label
@@ -322,20 +328,21 @@ def north_arrow(ax, draw=True, size: str=None, location: nat.Location="upper rig
     ## STACKING THE ARTISTS ##
     # If we have multiple artists, we need to stack them using a V or H packer
     if _label and (_base or _fancy):
+        layered_artists.extend((2 + idx, child) for idx, child in enumerate(label_box.get_children()))
         if _label["position"]=="top":
-            pack_box = matplotlib.offsetbox.VPacker(children=[label_box, scale_box], **_pack)
+            pack_box = _ZOrderVPacker(children=[label_box, scale_box], layered_artists=layered_artists, **_pack)
         elif _label["position"]=="bottom":
-            pack_box = matplotlib.offsetbox.VPacker(children=[scale_box, label_box], **_pack)
+            pack_box = _ZOrderVPacker(children=[scale_box, label_box], layered_artists=layered_artists, **_pack)
         elif _label["position"]=="left":
-            pack_box = matplotlib.offsetbox.HPacker(children=[label_box, scale_box], **_pack)
+            pack_box = _ZOrderHPacker(children=[label_box, scale_box], layered_artists=layered_artists, **_pack)
         elif _label["position"]=="right":
-            pack_box = matplotlib.offsetbox.HPacker(children=[scale_box, label_box], **_pack)
+            pack_box = _ZOrderHPacker(children=[scale_box, label_box], layered_artists=layered_artists, **_pack)
         else:
             raise Exception("Invalid position applied, try one of 'top', 'bottom', 'left', 'right'")
     # If we only have the base, then that's the only thing we'll add to the box
     # I keep this in a VPacker just so that the rest of the code is functional, and doesn't depend on a million if statements
     else:
-        pack_box = matplotlib.offsetbox.VPacker(children=[scale_box], **_pack)
+        pack_box = _ZOrderVPacker(children=[scale_box], layered_artists=layered_artists, **_pack)
     
     ## CREATING THE OFFSET BOX ##
     # The AnchoredOffsetBox allows us to place the pack_box relative to our axes
@@ -430,5 +437,36 @@ def _iterative_rotate(artist, deg):
     if artist.get_children():
         for child in artist.get_children():
             _iterative_rotate(child, deg)
+
+# Matplotlib's PackerBase and AuxTransformBox draw children in layout/insertion
+# order and ignore child zorder. Lay out children normally so label placement
+# (top/bottom/left/right) never shifts, then paint leaf artists stably by
+# (zorder, default_order) so label can also sit between base and fancy.
+class _ZOrderPackerMixin:
+    def __init__(self, *args, layered_artists=(), **kwargs):
+        self._layered_artists = list(layered_artists)
+        super().__init__(*args, **kwargs)
+
+    def draw(self, renderer):
+        bbox, offsets = self._get_bbox_and_child_offsets(renderer)
+        px, py = self.get_offset(bbox, renderer)
+        visible_children = self.get_visible_children()
+        for child, (ox, oy) in zip(visible_children, offsets):
+            child.set_offset((px + ox, py + oy))
+        for _, artist in sorted(self._layered_artists, key=lambda pair: (pair[1].get_zorder(), pair[0])):
+            if artist.get_visible():
+                artist.draw(renderer)
+        for child in visible_children:
+            child.stale = False
+        self.stale = False
+
+
+class _ZOrderVPacker(_ZOrderPackerMixin, matplotlib.offsetbox.VPacker):
+    pass
+
+
+class _ZOrderHPacker(_ZOrderPackerMixin, matplotlib.offsetbox.HPacker):
+    pass
+
 
 # _del_keys is imported from validation.shared
