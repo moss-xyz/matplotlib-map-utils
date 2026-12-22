@@ -31,6 +31,11 @@ def test_filters_combine(usa):
     assert usa.filter(region="West", contiguous=False, state=True, to_return="abbr") == ["AK", "HI"]
 
 
+def test_no_return_type_gives_the_full_entries(usa):
+    # This used to crash
+    assert [j["abbr"] for j in usa.filter_name("Georgia", to_return=None)] == ["GA"]
+
+
 def test_invalid_filter_warns(usa):
     with pytest.warns(UserWarning, match="Invalid region filter"):
         assert usa.filter_region("Atlantis") is None

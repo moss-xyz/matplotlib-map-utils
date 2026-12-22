@@ -358,13 +358,13 @@ class USA:
         # If the length is zero, warn!
         if filter_juris is None or len(filter_juris) == 0:
             warnings.warn(
-                f"No matching entities found. Please refer to the documentation and double-check your filters."
+                "No matching entities found. Please refer to the documentation and double-check your filters."
             )
             return None
         if to_return is None:
-            to_return == "_ignore"
+            to_return = "_ignore"
         # Available options for to_return include fips, name, and abbr
-        elif to_return.lower() == "fips":
+        if to_return.lower() == "fips":
             juris_return = [j["fips"] for j in filter_juris]
         elif to_return.lower() == "name":
             juris_return = [j["name"] for j in filter_juris]
@@ -382,7 +382,7 @@ class USA:
         # If the length is zero, warn!
         if len(juris_return) == 0:
             warnings.warn(
-                f"No matching entities found. Please refer to the documentation and double-check your filters."
+                "No matching entities found. Please refer to the documentation and double-check your filters."
             )
             return None
         # If only one element is returned, return the element itself, not a list

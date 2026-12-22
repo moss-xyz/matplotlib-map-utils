@@ -6,7 +6,7 @@
 ### IMPORTING PACKAGES ###
 
 # Pydantic type validation
-from typing import Annotated, Any, List, Literal, Optional, Tuple, TypedDict, Union
+from typing import Annotated, Any, List, Optional, Tuple, TypedDict, Union
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
@@ -14,7 +14,6 @@ from .. import config
 from ..defaults import scale_bar as sbd
 from .shared import (
     BarUnit,
-    CRSInput,
     FontFamily,
     FontStyle,
     FontWeight,

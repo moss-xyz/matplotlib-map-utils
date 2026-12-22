@@ -1,0 +1,5 @@
+# Commits that only change formatting, which GitHub skips when showing who last changed a line
+# To do the same locally: git config blame.ignoreRevsFile .git-blame-ignore-revs
+
+# Formatting the code with Ruff
+0bf5b3fbde2d3f178dc2322e091e48eb0e95bc04

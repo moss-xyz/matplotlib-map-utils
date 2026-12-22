@@ -488,8 +488,8 @@ def _rotate_arrow(ax, rotate_dict) -> float | int:
     else:
         try:
             og_proj = cartopy.crs.CRS(pyproj.CRS(crs))
-        except:
-            raise Exception("Invalid CRS Supplied")
+        except Exception as err:
+            raise Exception("Invalid CRS Supplied") from err
     # Converting to the geodetic version of the CRS supplied
     gd_proj = og_proj.as_geodetic()
     # Converting reference point to the geodetic system
@@ -504,7 +504,7 @@ def _rotate_arrow(ax, rotate_dict) -> float | int:
     # i.e. the angle found is between the line segment ((0,0), (1,0)) and ((0,0), (b,a)) when calling numpy.arctan2(a,b)
     try:
         rad = -1 * numpy.arctan2(north_point[0] - reference_point[0], north_point[1] - reference_point[1])
-    except:
+    except Exception:
         warnings.warn("Unable to calculate rotation of arrow, setting to 0 degrees")
         rad = 0
     # Converting radians to degrees

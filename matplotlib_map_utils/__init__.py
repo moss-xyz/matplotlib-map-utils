@@ -12,6 +12,10 @@ from .core.inset_map import (
 )
 from .core.north_arrow import NorthArrow, north_arrow
 from .core.scale_bar import ScaleBar, dual_bars, scale_bar
+
+# TypedDicts describing the config dictionaries accepted by the objects/functions above.
+# These power editor intellisense (key + value autocomplete) and can be used by callers
+# to annotate their own config variables; runtime validation is still handled by pydantic.
 from .validation.inset_map import InsetMapPlotDict
 from .validation.north_arrow import (
     NorthArrowAobDict,
@@ -22,10 +26,6 @@ from .validation.north_arrow import (
     NorthArrowRotationDict,
     NorthArrowShadowDict,
 )
-
-# TypedDicts describing the config dictionaries accepted by the objects/functions above.
-# These power editor intellisense (key + value autocomplete) and can be used by callers
-# to annotate their own config variables; runtime validation is still handled by pydantic.
 from .validation.scale_bar import (
     ScaleBarAobDict,
     ScaleBarBarDict,

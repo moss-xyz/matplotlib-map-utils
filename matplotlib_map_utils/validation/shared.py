@@ -96,8 +96,10 @@ def _validate_crs_input(v):
         return v
     try:
         return pyproj.CRS.from_user_input(v)
-    except Exception:
-        raise ValueError(f"Invalid CRS supplied ({v}), please provide a valid CRS input that PyProj can use instead")
+    except Exception as err:
+        raise ValueError(
+            f"Invalid CRS supplied ({v}), please provide a valid CRS input that PyProj can use instead"
+        ) from err
 
 
 CRSInput = Annotated[Any, BeforeValidator(_validate_crs_input)]

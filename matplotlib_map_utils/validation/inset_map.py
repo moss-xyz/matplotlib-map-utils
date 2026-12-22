@@ -7,7 +7,7 @@
 
 # Geo packages
 # Pydantic type validation
-from typing import Annotated, Any, Dict, List, Literal, Optional, Tuple, TypedDict, Union
+from typing import Annotated, Any, Dict, List, Optional, Tuple, TypedDict, Union
 
 import matplotlib.axes
 from pydantic import BaseModel, ConfigDict, Field, model_validator

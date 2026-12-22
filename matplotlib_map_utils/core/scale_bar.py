@@ -611,11 +611,11 @@ def scale_bar(
     if return_aob == False:
         if aob is not None:
             warnings.warn(
-                f"return_aob is set to False, but aob is not None: the settings for aob will be ignored, and an OffsetImage will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing."
+                "return_aob is set to False, but aob is not None: the settings for aob will be ignored, and an OffsetImage will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing."
             )
         if draw == True:
             warnings.warn(
-                f"return_aob is set to False, but draw is set to True: an OffsetImage of the ScaleBar will be returned by not drawn on the axis, which can be placed in an AnchoredOffsetBox of your choosing."
+                "return_aob is set to False, but draw is set to True: an OffsetImage of the ScaleBar will be returned by not drawn on the axis, which can be placed in an AnchoredOffsetBox of your choosing."
             )
         return offset_img
 
@@ -651,11 +651,11 @@ def dual_bars(
     size: str = None,
     style: sbt.ScaleBarStyle = "boxes",
     location: sbt.Location = "upper right",
-    units_dual=["mi", "km"],
-    bar_maxes=[None, None],
-    bar_lengths=[None, None],
-    major_divs=[None, None],
-    minor_divs=[None, None],
+    units_dual=("mi", "km"),
+    bar_maxes=(None, None),
+    bar_lengths=(None, None),
+    major_divs=(None, None),
+    minor_divs=(None, None),
     bar: None | bool | sbt.ScaleBarBarDict = None,
     units: None | bool | sbt.ScaleBarUnitsDict = None,
     labels: None | bool | sbt.ScaleBarLabelsDict = None,
@@ -688,11 +688,11 @@ def dual_bars(
     ##### CREATION #####
     # Setting up the order of some other settings (label location, tick location)
     labels_loc = ["above", "below"]
-    tick_loc = ["above", "below"]
+    ticks_loc = ["above", "below"]
     # Creating each bar in turn
     bars = []
     for unit, max, length, major_div, minor_div, label_loc, tick_loc in zip(
-        units_dual, bar_maxes, bar_lengths, major_divs, minor_divs, labels_loc, tick_loc
+        units_dual, bar_maxes, bar_lengths, major_divs, minor_divs, labels_loc, ticks_loc
     ):
         # Making the settings for each possible selection
         bar_settings = {"unit": unit, "max": max, "length": length, "major_div": major_div, "minor_div": minor_div}
@@ -741,11 +741,11 @@ def dual_bars(
     if return_aob == False:
         if aob is not None:
             warnings.warn(
-                f"return_aob is set to False, but aob is not None: the settings for aob will be ignored, and a Packer will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing."
+                "return_aob is set to False, but aob is not None: the settings for aob will be ignored, and a Packer will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing."
             )
         if draw == True:
             warnings.warn(
-                f"return_aob is set to False, but draw is set to True: the settings for draw will be ignored, and a Packer will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing."
+                "return_aob is set to False, but draw is set to True: the settings for draw will be ignored, and a Packer will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing."
             )
         return pack
 
@@ -901,7 +901,7 @@ def _config_bar_dim(ax, bar_vertical, bar_projection, bar_unit):
             # Standardizing the projection unit
             try:
                 units_proj = sbt.units_standard[units_proj]
-            except:
+            except Exception:
                 warnings.warn(
                     f"Units for specified projection ({units_proj}) are considered invalid; please use a different projection that conforms to an expected unit value (such as US survey feet or metres)"
                 )
@@ -911,7 +911,7 @@ def _config_bar_dim(ax, bar_vertical, bar_projection, bar_unit):
         # This means we will also handle conversion if necessary
         try:
             units_user = sbt.units_standard.get(bar_unit)
-        except:
+        except Exception:
             warnings.warn(
                 f"Desired output units selected by user ({bar_unit}) are considered invalid; please use one of the units specified in the units_standard dictionary in defaults.py"
             )
@@ -955,15 +955,15 @@ def _config_bar_length(bar_max, bar_length, bar_major_mult, bar_major_div, ax_in
     # First checking that the user is providing valid values
     if bar_length is not None and bar_max is not None:
         warnings.warn(
-            f"Both bar['max'] and bar['length'] are provided; bar['length'] will be ignored. Please reference the documentation to understand why both may not be set at the same time."
+            "Both bar['max'] and bar['length'] are provided; bar['length'] will be ignored. Please reference the documentation to understand why both may not be set at the same time."
         )
     elif (bar_max is not None or bar_length is not None) and bar_major_mult is not None:
         warnings.warn(
-            f"Either bar['max'] or bar['length'] are provided, along with bar['major_mult']; bar['major_mult'] will be ignored. Please reference the documentation to understand why both may not be set at the same time."
+            "Either bar['max'] or bar['length'] are provided, along with bar['major_mult']; bar['major_mult'] will be ignored. Please reference the documentation to understand why both may not be set at the same time."
         )
     elif bar_length is not None and bar_major_div is not None:
         warnings.warn(
-            f"Both bar['length'] and bar['major_div'] are provided; bar['major_div'] will be ignored, and instead an optimal value will be calculated. Please reference the documentation to understand why both may not be set at the same time."
+            "Both bar['length'] and bar['major_div'] are provided; bar['major_div'] will be ignored, and instead an optimal value will be calculated. Please reference the documentation to understand why both may not be set at the same time."
         )
     elif bar_length is not None and bar_length > ax_inches:
         warnings.warn(
@@ -976,12 +976,12 @@ def _config_bar_length(bar_max, bar_length, bar_major_mult, bar_major_div, ax_in
         )
     elif bar_major_mult is not None and bar_major_div is None:
         warnings.warn(
-            f"bar['major_div'] must be supplied alongside bar['major_mult']. Reverting to default behavior (bar['length'] = 0.25)."
+            "bar['major_div'] must be supplied alongside bar['major_mult']. Reverting to default behavior (bar['length'] = 0.25)."
         )
         bar_length = 0.25
     elif bar_major_div is not None and bar_max is None and bar_length is None and bar_major_mult is None:
         warnings.warn(
-            f"bar['major_div'] must be supplied alongside either bar['max'] or bar['major_mult']. Reverting to default behavior (bar['length'] = 0.25)."
+            "bar['major_div'] must be supplied alongside either bar['max'] or bar['major_mult']. Reverting to default behavior (bar['length'] = 0.25)."
         )
         bar_length = 0.25
 
@@ -1066,7 +1066,7 @@ def _config_bar_length(bar_max, bar_length, bar_major_mult, bar_major_div, ax_in
     # Another final check just to make sure our final calculations aren't too wonky
     if ((bar_length / ax_inches) > 0.9) or (bar_max > (ax_units * 0.9)):
         warnings.warn(
-            f"The auto-calculated dimensions of the bar are too large for the axis. This usually happens when the height or width of your map is ~1 to 2 miles or kilometres (depending on your selected unit). This will result in a bar close to or longer than your axis, extending beyond your frame. Consider either manually specifying a 'max' and 'major_div' value less than 2, or switching your units to feet/metres as necessary."
+            "The auto-calculated dimensions of the bar are too large for the axis. This usually happens when the height or width of your map is ~1 to 2 miles or kilometres (depending on your selected unit). This will result in a bar close to or longer than your axis, extending beyond your frame. Consider either manually specifying a 'max' and 'major_div' value less than 2, or switching your units to feet/metres as necessary."
         )
 
     return bar_max, bar_length, bar_major_div, bar_minor_div
@@ -1191,7 +1191,7 @@ def _config_seg(bar_max, major_width, major_div, minor_div, minor_type, label_st
     # If we only have labels on the first minor segment, plus all the major segments
     elif label_style == "minor_first":
         apply_minor = True
-        for i, s in enumerate(segments):
+        for s in segments:
             if s["type"] == "major":
                 s["label"] = s["value"]
             elif s["type"] == "minor" and apply_minor == True:

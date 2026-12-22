@@ -7,7 +7,6 @@
 
 # Default packages
 import copy
-import warnings
 
 # The types we use in this script
 from typing import Any, Literal

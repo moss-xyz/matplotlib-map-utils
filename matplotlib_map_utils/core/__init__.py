@@ -1,5 +1,3 @@
-from typing import Literal
-
 from .inset_map import (
     DetailIndicator,
     ExtentIndicator,

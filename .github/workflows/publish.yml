@@ -5,7 +5,13 @@ on:
   release:
     types: [published]
 jobs:
+  # A release that fails its tests should never reach PyPI
+  test:
+    uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
   build:
+    needs: test
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -26,7 +32,7 @@ jobs:
           fi
       - run: pip install build
       - run: python -m build
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dist
           path: dist/
@@ -41,7 +47,7 @@ jobs:
       # Lets GitHub prove its identity to PyPI (trusted publishing) - no API token stored.
       id-token: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: dist
           path: dist/

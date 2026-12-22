@@ -9,10 +9,10 @@
 import warnings
 
 # The types we use in this script
-from typing import Annotated, Any, Literal, Optional, Tuple, TypedDict, Union
+from typing import Annotated, Any, Optional, Tuple, TypedDict, Union
 
 # Pydantic type validation
-from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .. import config
 from ..defaults import north_arrow as nad
