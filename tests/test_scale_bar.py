@@ -1,0 +1,199 @@
+import matplotlib.pyplot
+import numpy
+import pyproj
+import pytest
+
+from matplotlib_map_utils import ScaleBar, dual_bars, scale_bar, set_size
+from matplotlib_map_utils.core.scale_bar import _config_bar, _config_seg, _convert_font_size, _expand_list, _format_numeric
+from matplotlib_map_utils.validation.scale_bar import ScaleBarBarModel
+
+BAR = {"projection": 3857}
+
+### IMAGES ###
+
+@pytest.mark.parametrize("name, kwargs", [
+    ("boxes", {}),
+    ("ticks", {"style": "ticks"}),
+    ("size_xs", {"size": "xs"}),
+    ("size_sm", {"size": "sm"}),
+    ("size_lg", {"size": "lg"}),
+    ("miles", {"bar": BAR | {"unit": "mi"}}),
+    ("max", {"bar": BAR | {"max": 200, "major_div": 2, "minor_div": 4}}),
+    ("reverse", {"bar": BAR | {"reverse": True}}),
+    ("rotation_45", {"bar": BAR | {"rotation": 45}, "size": "sm"}),
+    ("rotation_90", {"bar": BAR | {"rotation": 90}, "size": "sm"}),
+    ("minor_none", {"bar": BAR | {"max": 200, "major_div": 2, "minor_div": 4, "minor_type": "none"}}),
+    ("minor_first", {"bar": BAR | {"max": 200, "major_div": 2, "minor_div": 4, "minor_type": "first"}, "labels": {"style": "minor_first"}}),
+    ("colors", {"bar": BAR | {"facecolors": ["red", "yellow"], "edgecolors": "blue"}, "text": {"textcolor": "green"}}),
+    ("ticks_middle", {"style": "ticks", "bar": BAR | {"tick_loc": "middle", "tickcolors": "red"}}),
+    ("labels_below", {"labels": {"loc": "below", "style": "first_last"}, "units": {"loc": "text"}}),
+    ("units_opposite", {"units": {"loc": "opposite"}, "labels": {"style": "first_last"}}),
+    ("aob", {"location": "lower left", "aob": {"facecolor": "white", "edgecolor": "black", "pad": 1}}),
+])
+def test_image(new_map, check_image, name, kwargs):
+    fig, ax = new_map()
+    scale_bar(ax, **({"bar": BAR, "location": "center"} | kwargs))
+    check_image(fig, f"scale_bar_{name}")
+
+@pytest.mark.parametrize("style", ["boxes", "ticks"])
+def test_image_dual(new_map, check_image, style):
+    fig, ax = new_map()
+    dual_bars(ax, style=style, location="center", bar=BAR | {"minor_type": "none"}, bar_maxes=[100, 150], major_divs=[2, 3])
+    check_image(fig, f"dual_bars_{style}")
+
+### DRAWING ###
+
+# Comparing a CRS to a string makes pyproj try to parse the string, which is very slow
+# This checks for the comparison itself, as a time limit would depend on the machine
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/22
+def test_crs_is_never_compared_to_a_string(new_map, pixels, monkeypatch):
+    original = pyproj.CRS.__eq__
+    def _eq(self, other):
+        assert not isinstance(other, str), f"A CRS was compared to the string '{other}'"
+        return original(self, other)
+    monkeypatch.setattr(pyproj.CRS, "__eq__", _eq)
+    fig, ax = new_map()
+    scale_bar(ax, bar=BAR | {"length": 1})
+    pixels(fig)
+
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/10 and /23
+@pytest.mark.parametrize("size", ["xs", "sm", "md", "lg", "xl"])
+@pytest.mark.parametrize("style", ["boxes", "ticks"])
+def test_function_and_class_match(new_map, pixels, size, style):
+    fig_func, ax = new_map()
+    scale_bar(ax, size=size, style=style, bar=BAR)
+    fig_class, ax = new_map()
+    ax.add_artist(ScaleBar(size=size, style=style, bar=BAR))
+    assert numpy.array_equal(pixels(fig_func), pixels(fig_class))
+
+def test_set_size_matches_size(new_map, pixels):
+    fig_size, ax = new_map()
+    scale_bar(ax, size="lg", bar=BAR)
+    fig_default, ax = new_map()
+    set_size("large")
+    scale_bar(ax, bar=BAR)
+    assert numpy.array_equal(pixels(fig_size), pixels(fig_default))
+
+def test_set_size_rejects_invalid():
+    with pytest.raises(ValueError, match="Invalid value"):
+        set_size("huge")
+
+def test_drawing_twice_is_stable_and_leaves_no_figures(new_map, pixels):
+    fig, ax = new_map()
+    scale_bar(ax, bar=BAR)
+    first = pixels(fig)
+    assert numpy.array_equal(first, pixels(fig))
+    assert matplotlib.pyplot.get_fignums() == [fig.number]
+
+@pytest.mark.parametrize("kwargs", [{}, {"labels": None}, {"labels": True}])
+def test_dual_bars_without_labels(new_map, pixels, kwargs):
+    fig, ax = new_map()
+    dual_bars(ax, bar=BAR, **kwargs)
+    fig_empty, ax = new_map()
+    dual_bars(ax, bar=BAR, labels={})
+    assert numpy.array_equal(pixels(fig), pixels(fig_empty))
+
+# These worked in v4.0.0
+@pytest.mark.xfail(strict=True, raises=AttributeError, reason="known bug: False is accepted, but crashes when drawn")
+@pytest.mark.parametrize("component", ["units", "labels", "text", "aob"])
+def test_components_can_be_turned_off(new_map, pixels, component):
+    fig, ax = new_map()
+    scale_bar(ax, bar=BAR, **{component: False})
+    pixels(fig)
+
+def test_invalid_projection():
+    with pytest.raises(ValueError, match="Invalid CRS"):
+        ScaleBar(bar={"projection": "not a crs"})
+
+### MEASURING ###
+
+# The axis is 4.8 inches wide (96% of 5) and 500km across, and 2.4 inches tall and 250km across
+def config_bar(ax, **bar):
+    return _config_bar(ax, ScaleBarBarModel(**(BAR | bar)).model_dump())
+
+def test_max_sets_the_length(new_map):
+    _, ax = new_map()
+    bar_max, length, units, major, minor = config_bar(ax, max=100, major_div=2)
+    assert (bar_max, units, major) == (100, "km", 2)
+    assert length == pytest.approx(4.8 * 100 / 500)
+
+def test_major_mult_matches_max(new_map):
+    _, ax = new_map()
+    assert config_bar(ax, major_mult=50, major_div=2)[:2] == pytest.approx(config_bar(ax, max=100, major_div=2)[:2])
+
+# The documentation says that neither does anything on its own
+@pytest.mark.filterwarnings("ignore")
+@pytest.mark.parametrize("option", [
+    pytest.param("major_div", marks=pytest.mark.xfail(strict=True, raises=TypeError, reason="known bug: major_div crashes without max or major_mult")),
+    "major_mult",
+])
+def test_major_options_alone_are_ignored(new_map, option):
+    _, ax = new_map()
+    assert config_bar(ax, **{option: 3})[:3] == config_bar(ax)[:3]
+
+def test_vertical_bars_use_the_height(new_map):
+    # Twice as many kilometres per inch going up as going across
+    _, ax = new_map(ylim=(0, 500_000))
+    across = config_bar(ax, max=100, major_div=2)[1]
+    up = config_bar(ax, max=100, major_div=2, rotation=90)[1]
+    assert up == pytest.approx(across / 2)
+
+@pytest.mark.parametrize("unit, metres", [("m", 1), ("km", 1000), ("ft", 0.3048), ("mi", 1609.344), ("nmi", 1852)])
+def test_unit_conversion(new_map, unit, metres):
+    _, ax = new_map()
+    bar_max, length, units, *_ = config_bar(ax, unit=unit)
+    assert units == unit
+    # Whatever length was picked, it has to represent the right distance on the map
+    assert bar_max * metres == pytest.approx(length / 4.8 * 500_000, rel=1e-3)
+
+@pytest.mark.parametrize("projection, per_inch", [("px", 100), ("pt", 72), ("PIXELS", 100), ("axis", 500_000 / 4.8), ("dx", 500_000 / 4.8)])
+def test_custom_projections(new_map, projection, per_inch):
+    _, ax = new_map()
+    bar_max, length, units, *_ = config_bar(ax, projection=projection, max=per_inch, major_div=1)
+    assert units == ""
+    assert length == pytest.approx(1)
+
+def test_degrees_warn_and_convert(new_map):
+    # 5 degrees of longitude, centred on the equator, is ~556km
+    _, ax = new_map(xlim=(0, 5), ylim=(-1.25, 1.25))
+    with pytest.warns(UserWarning, match="uses degrees"):
+        bar_max, length, units, *_ = config_bar(ax, projection=4326, unit="km", max=100, major_div=2)
+    assert length == pytest.approx(4.8 * 100 / 556, rel=0.01)
+
+@pytest.mark.parametrize("minor_type, style, expected", [
+    ("none", "major", ["0", "50", "100"]),
+    ("none", "first_last", ["0", None, "100"]),
+    ("none", "last_only", [None, None, "100"]),
+    ("all", "major", ["0", None, "50", None, "100"]),
+    ("all", "minor_all", ["0", "25", "50", "75", "100"]),
+    ("all", "minor_first", ["0", "25", "50", None, "100"]),
+    ("first", "major", ["0", None, "50", None, "100"]), # the 4th is the spacer
+])
+def test_segment_labels(minor_type, style, expected):
+    segments = _config_seg(100, 1, 2, 2, minor_type, style, None, ".2f", True)
+    assert [s["label"] for s in segments] == expected
+
+def test_segment_custom_labels():
+    with pytest.warns(UserWarning, match="Fewer labels"):
+        segments = _config_seg(100, 1, 2, 1, "none", "major", ["start", 50], ".1f", True)
+    assert [s["label"] for s in segments] == ["start", "50", None]
+
+def test_segment_widths_are_in_points():
+    segments = _config_seg(100, 1, 2, 2, "all", "major", None, ".2f", True)
+    assert [s["width"] for s in segments] == [36] * 5
+
+### HELPERS ###
+
+def test_expand_list():
+    assert _expand_list(["a", "b"], 5) == ["a", "b", "a", "b", "a"]
+    assert _expand_list("a", 2) == ["a", "a"]
+    assert _expand_list(["a"], 3, how="nfill") == ["a", None, None]
+
+@pytest.mark.parametrize("value, fmt, expected", [(50.0, ".2f", "50"), (12.5, ".2f", "12.50"), (12.5, "", 12.5)])
+def test_format_numeric(value, fmt, expected):
+    assert _format_numeric(value, fmt) == expected
+
+def test_convert_font_size():
+    assert _convert_font_size(7) == 7
+    assert _convert_font_size("medium") == matplotlib.rcParams["font.size"]
+    assert _convert_font_size("large") > _convert_font_size("small")

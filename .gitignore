@@ -6,3 +6,5 @@ dist/
 uv.lock
 .cache/
 site/
+build/
+tests/output/

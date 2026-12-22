@@ -25,14 +25,22 @@ dependencies = [
 ]
 
 [tool.setuptools.packages.find]
-exclude = ["matplotlib_map_utils.scratch*", "site*", "docs*"]
+exclude = ["matplotlib_map_utils.scratch*", "site*", "docs*", "tests*"]
 
 [tool.setuptools.package-data]
 "matplotlib_map_utils.utils" = ["*.json"]
 "matplotlib_map_utils" = ["py.typed"]
 
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
 [dependency-groups]
+# Kept separate from dev, so that running the tests doesn't need everything used to build the docs
+test = [
+    "pytest>=8",
+]
 dev = [
+    {include-group = "test"},
     "contextily>=1.6.2",
     "geopandas>=1.1.1",
     "ipykernel>=6.30.1",
