@@ -165,6 +165,10 @@ class NorthArrowRotationModel(BaseModel):
         if not isinstance(data, dict): return data
         data.pop('size', None) # ignore size
         defaults = nad._ROTATION_ALL
+        # The default of 0 degrees can't apply if the user is asking for north to be calculated:
+        # validate_rotation_logic would treat it as a manual angle, and ignore the crs entirely
+        if any(data.get(k) is not None for k in ["crs","reference","coords"]):
+            defaults = defaults | {"degrees":None}
         return defaults | data
 
     @model_validator(mode="after")

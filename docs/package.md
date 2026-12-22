@@ -48,6 +48,8 @@ Three more projects assisted with the creation of this package:
 
 	- `v4.1.2`: Greatly reduced the time it takes to render a Scale Bar, which was being slowed down by an unnecessary comparison of projections (see [here](https://github.com/moss-xyz/matplotlib-map-utils/issues/22) for details). Also fixed three bugs: `scale_bar()` ignoring its `size` argument (see [here](https://github.com/moss-xyz/matplotlib-map-utils/issues/23)), `inset_usa()` failing when drawing Alaska without Hawaii (see [here](https://github.com/moss-xyz/matplotlib-map-utils/issues/24)), and `dual_bars()` failing when `labels` was not provided.
 
+	- `v4.1.3`: Fixed a bug, introduced in `v4.1.0`, that led to a North Arrow always pointing straight up when its `rotation` was meant to be calculated from a `crs`. **If you used this feature with `v4.1.0` to `v4.1.2`, please check the direction of the arrow on your maps**; arrows with a manual `degrees` value were not affected. As part of this, incomplete `rotation` settings (such as a `crs` without a `reference`) will raise an error again, instead of being ignored.
+
 #### Future Roadmap
 
 With the release of `v3.x`, this project has achieved full coverage of the "main" map elements I think are necessary.

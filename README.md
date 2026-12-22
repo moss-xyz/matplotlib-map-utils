@@ -8,7 +8,7 @@
 
 **Feedback:** I welcome any and all feedback! See the *Development Notes* below for more details.
 
-**Current Version:** `v4.1.2`, which makes scale bars render much faster and fixes a few bugs (see [here](https://moss-xyz.github.io/matplotlib-map-utils/package/#release-notes) for details!)
+**Current Version:** `v4.1.3`, which fixes north arrows not rotating to true north when given a CRS: if you made maps this way with `v4.1.0` to `v4.1.2`, please check them (see [here](https://moss-xyz.github.io/matplotlib-map-utils/package/#release-notes) for details!)
 
 ---
 
