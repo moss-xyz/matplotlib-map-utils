@@ -2,10 +2,19 @@ import numpy
 import pytest
 import shapely
 
-from matplotlib_map_utils import DetailIndicator, ExtentIndicator, InsetMap, indicate_detail, indicate_extent, inset_map, inset_usa
+from matplotlib_map_utils import (
+    DetailIndicator,
+    ExtentIndicator,
+    InsetMap,
+    indicate_detail,
+    indicate_extent,
+    inset_map,
+    inset_usa,
+)
 
 # A square map: 1,000km x 1,000km, and 4.8in x 4.8in
 SQUARE = {"xlim": (0, 1_000_000), "ylim": (0, 1_000_000), "figsize": (5, 5)}
+
 
 # Creates a map with a 1in inset, that is zoomed in to a 100km box centered on zoom
 # Both center and zoom are fractions of the parent map
@@ -16,7 +25,9 @@ def map_with_inset(new_map, center, zoom):
     iax.set(xlim=(x - 50_000, x + 50_000), ylim=(y - 50_000, y + 50_000))
     return fig, ax, iax
 
+
 ### IMAGES ###
+
 
 def test_image_inset(new_map, check_image):
     fig, ax = new_map(figsize=(3, 3))
@@ -24,21 +35,28 @@ def test_image_inset(new_map, check_image):
     inset_map(ax, location="upper right", imsize=(1.5, 0.75), pad=(0.2, 0.4), xticks=[], yticks=[])
     check_image(fig, "inset_map")
 
+
 def test_image_extent(new_map, check_image):
     fig, ax, iax = map_with_inset(new_map, center=(0.8, 0.2), zoom=(0.4, 0.6))
     indicate_extent(ax, iax, 3857, 3857)
     check_image(fig, "indicate_extent")
 
-@pytest.mark.parametrize("name, center, zoom", [
-    ("diagonal", (0.2, 0.2), (0.7, 0.7)),
-    ("beside", (0.2, 0.5), (0.7, 0.5)),
-])
+
+@pytest.mark.parametrize(
+    "name, center, zoom",
+    [
+        ("diagonal", (0.2, 0.2), (0.7, 0.7)),
+        ("beside", (0.2, 0.5), (0.7, 0.5)),
+    ],
+)
 def test_image_detail(new_map, check_image, name, center, zoom):
     fig, ax, iax = map_with_inset(new_map, center, zoom)
     indicate_detail(ax, iax, 3857, 3857)
     check_image(fig, f"indicate_detail_{name}")
 
+
 ### PLACEMENT ###
+
 
 # Returns the left, bottom, width, and height of the inset, in inches from the corner of the parent
 def inches(fig, ax, iax):
@@ -46,21 +64,27 @@ def inches(fig, ax, iax):
     parent, inset = ax.get_window_extent(), iax.get_window_extent()
     return [v / fig.dpi for v in (inset.x0 - parent.x0, inset.y0 - parent.y0, inset.width, inset.height)]
 
-@pytest.mark.parametrize("location, left, bottom", [
-    ("lower left", 0.1, 0.1),
-    ("lower right", 3.7, 0.1),
-    ("upper left", 0.1, 3.7),
-    ("upper right", 3.7, 3.7),
-])
+
+@pytest.mark.parametrize(
+    "location, left, bottom",
+    [
+        ("lower left", 0.1, 0.1),
+        ("lower right", 3.7, 0.1),
+        ("upper left", 0.1, 3.7),
+        ("upper right", 3.7, 3.7),
+    ],
+)
 def test_location_size_and_pad(new_map, location, left, bottom):
     fig, ax = new_map(**SQUARE)
     iax = inset_map(ax, location=location, imsize=1, pad=0.1)
     assert inches(fig, ax, iax) == pytest.approx([left, bottom, 1, 1])
 
+
 def test_coords_place_the_inset_by_its_location(new_map):
     fig, ax = new_map(**SQUARE)
     iax = inset_map(ax, location="upper right", imsize=1, coords=(0.5, 0.5))
     assert inches(fig, ax, iax) == pytest.approx([1.4, 1.4, 1, 1])
+
 
 def test_class_matches_function(new_map):
     fig, ax = new_map(**SQUARE)
@@ -68,9 +92,11 @@ def test_class_matches_function(new_map):
     from_class = InsetMap(location="upper left", imsize=(1, 2), pad=0.3, to_plot=[]).create(ax)
     assert inches(fig, ax, from_class) == pytest.approx(inches(fig, ax, from_function))
 
+
 def test_class_without_to_plot(new_map):
     _, ax = new_map(**SQUARE)
     assert InsetMap(imsize=1).create(ax) in ax.child_axes
+
 
 # see https://github.com/moss-xyz/matplotlib-map-utils/issues/24
 @pytest.mark.parametrize("shown", ["alaska", "hawaii", "dc", "puerto_rico"])
@@ -79,6 +105,7 @@ def test_inset_usa_one_at_a_time(new_map, shown):
     options = dict.fromkeys(["alaska", "hawaii", "dc", "puerto_rico"], False) | {shown: True}
     assert len(inset_usa(ax, imsize=1, **options)) == 1
 
+
 def test_inset_usa_all_without_overlaps(new_map):
     fig, ax = new_map(**SQUARE)
     insets = inset_usa(ax, imsize=1, pad=0.1)
@@ -86,23 +113,28 @@ def test_inset_usa_all_without_overlaps(new_map):
     boxes = [shapely.box(l, b, l + w, b + h) for l, b, w, h in (inches(fig, ax, i) for i in insets)]
     assert shapely.union_all(boxes).area == pytest.approx(sum(b.area for b in boxes))
 
+
 ### INDICATORS ###
+
 
 def test_extent_covers_the_inset(new_map):
     _, ax, iax = map_with_inset(new_map, center=(0.8, 0.2), zoom=(0.4, 0.6))
     shape = indicate_extent(ax, iax, 3857, 3857, pad=0, plot=False, to_return="shape")
     assert shape.bounds == pytest.approx((350_000, 550_000, 450_000, 650_000))
 
+
 def test_extent_pad(new_map):
     _, ax, iax = map_with_inset(new_map, center=(0.8, 0.2), zoom=(0.4, 0.6))
     shape = indicate_extent(ax, iax, 3857, 3857, pad=0.1, plot=False, to_return="shape")
     assert shape.bounds == pytest.approx((340_000, 540_000, 460_000, 660_000))
 
+
 def test_extent_converts_between_crs(new_map):
     _, ax, iax = map_with_inset(new_map, center=(0.8, 0.2), zoom=(0.4, 0.6))
-    iax.set(xlim=(1, 2), ylim=(3, 4)) # degrees
+    iax.set(xlim=(1, 2), ylim=(3, 4))  # degrees
     shape = indicate_extent(ax, iax, 3857, 4326, pad=0, plot=False, to_return="shape")
     assert shape.bounds == pytest.approx((111_319, 334_111, 222_639, 445_640), abs=1)
+
 
 # The extent covers 0.35 to 0.45 of the map across, and 0.55 to 0.65 up
 def test_extent_returns_axis_and_figure_corners(new_map):
@@ -113,6 +145,7 @@ def test_extent_returns_axis_and_figure_corners(new_map):
     in_figure = numpy.array(indicate_extent(ax, iax, 3857, 3857, pad=0, to_return="fig"))
     assert in_figure == pytest.approx(corners * 0.96 + 0.02)
 
+
 # see https://github.com/moss-xyz/matplotlib-map-utils/issues/43
 @pytest.mark.parametrize("plot", [True, False])
 def test_extent_returns_patch(new_map, plot):
@@ -121,55 +154,68 @@ def test_extent_returns_patch(new_map, plot):
     assert patch.get_xy().min(axis=0) == pytest.approx((350_000, 550_000))
     assert (patch in ax.get_children()) == plot
 
+
 def test_detail_connectors_and_lines_are_the_same(new_map):
     _, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
     connectors, lines = (indicate_detail(ax, iax, 3857, 3857, to_return=r) for r in ("connectors", "lines"))
     assert numpy.allclose(connectors, lines)
+
 
 def test_extent_indicator_class(new_map):
     _, ax, iax = map_with_inset(new_map, center=(0.8, 0.2), zoom=(0.4, 0.6))
     from_class = ExtentIndicator(to_return="shape", pad=0).create(ax, iax, 3857, 3857)
     assert from_class.equals(indicate_extent(ax, iax, 3857, 3857, pad=0, to_return="shape"))
 
+
 # Wherever the inset is, the lines connecting it to its extent shouldn't cut through either box
-@pytest.mark.parametrize("center, zoom", [
-    pytest.param((0.2, 0.2), (0.7, 0.7), id="extent_upper_right"),
-    pytest.param((0.8, 0.2), (0.3, 0.7), id="extent_upper_left"),
-    pytest.param((0.2, 0.8), (0.7, 0.3), id="extent_lower_right"),
-    pytest.param((0.8, 0.8), (0.3, 0.3), id="extent_lower_left"),
-    pytest.param((0.2, 0.5), (0.7, 0.5), id="extent_right"),
-    pytest.param((0.8, 0.5), (0.3, 0.5), id="extent_left"),
-    pytest.param((0.5, 0.2), (0.5, 0.7), id="extent_above"),
-    pytest.param((0.5, 0.8), (0.5, 0.3), id="extent_below"),
-    pytest.param((0.8, 0.8), (0.3, 0.6), id="extent_left_and_slightly_below"),
-    pytest.param((0.8, 0.8), (0.3, 0.7), id="extent_left_and_partly_beside"),
-    pytest.param((0.2, 0.2), (0.7, 0.2 + 0.5 / 4.8 - 0.05), id="tops_line_up"),
-])
+@pytest.mark.parametrize(
+    "center, zoom",
+    [
+        pytest.param((0.2, 0.2), (0.7, 0.7), id="extent_upper_right"),
+        pytest.param((0.8, 0.2), (0.3, 0.7), id="extent_upper_left"),
+        pytest.param((0.2, 0.8), (0.7, 0.3), id="extent_lower_right"),
+        pytest.param((0.8, 0.8), (0.3, 0.3), id="extent_lower_left"),
+        pytest.param((0.2, 0.5), (0.7, 0.5), id="extent_right"),
+        pytest.param((0.8, 0.5), (0.3, 0.5), id="extent_left"),
+        pytest.param((0.5, 0.2), (0.5, 0.7), id="extent_above"),
+        pytest.param((0.5, 0.8), (0.5, 0.3), id="extent_below"),
+        pytest.param((0.8, 0.8), (0.3, 0.6), id="extent_left_and_slightly_below"),
+        pytest.param((0.8, 0.8), (0.3, 0.7), id="extent_left_and_partly_beside"),
+        pytest.param((0.2, 0.2), (0.7, 0.2 + 0.5 / 4.8 - 0.05), id="tops_line_up"),
+    ],
+)
 def test_detail_lines_avoid_the_boxes(new_map, center, zoom):
     _, ax, iax = map_with_inset(new_map, center, zoom)
     lines = indicate_detail(ax, iax, 3857, 3857, pad=0, to_return="lines")
-    half = 0.5 / 4.8 # the inset is 1in wide, on a 4.8in map
-    boxes = [shapely.box(center[0] - half, center[1] - half, center[0] + half, center[1] + half),
-             shapely.box(zoom[0] - 0.05, zoom[1] - 0.05, zoom[0] + 0.05, zoom[1] + 0.05)]
+    half = 0.5 / 4.8  # the inset is 1in wide, on a 4.8in map
+    boxes = [
+        shapely.box(center[0] - half, center[1] - half, center[0] + half, center[1] + half),
+        shapely.box(zoom[0] - 0.05, zoom[1] - 0.05, zoom[0] + 0.05, zoom[1] + 0.05),
+    ]
     assert len(lines) == 2
     for line in lines:
         line = shapely.LineString(numpy.array(line))
         for box in boxes:
-            assert line.distance(box) == pytest.approx(0, abs=1e-6) # the line has to reach the box...
-            assert line.intersection(box.buffer(-1e-6)).is_empty # ...without going inside of it
+            assert line.distance(box) == pytest.approx(0, abs=1e-6)  # the line has to reach the box...
+            assert line.intersection(box.buffer(-1e-6)).is_empty  # ...without going inside of it
+
 
 # Without straighten, the corners of the extent are returned in a different order
 def test_detail_lines_do_not_depend_on_straighten(new_map):
     _, ax, iax = map_with_inset(new_map, center=(0.8, 0.8), zoom=(0.3, 0.3))
-    lines = [numpy.array(sorted(numpy.array(indicate_detail(ax, iax, 3857, 3857, straighten=s, to_return="lines")).tolist()))
-             for s in (True, False)]
+    lines = [
+        numpy.array(sorted(numpy.array(indicate_detail(ax, iax, 3857, 3857, straighten=s, to_return="lines")).tolist()))
+        for s in (True, False)
+    ]
     assert lines[0] == pytest.approx(lines[1])
+
 
 # There is no good way to connect boxes when one is inside of the other
 def test_detail_has_no_lines_when_the_extent_is_inside_the_inset(new_map):
     _, ax, iax = map_with_inset(new_map, center=(0.5, 0.5), zoom=(0.5, 0.5))
     assert indicate_detail(ax, iax, 3857, 3857, pad=0, to_return="lines") == []
     assert len(ax.lines) == 0
+
 
 # If they only partly overlap, the lines still go around the outside
 def test_detail_lines_when_the_boxes_partly_overlap(new_map):
@@ -179,11 +225,15 @@ def test_detail_lines_when_the_boxes_partly_overlap(new_map):
     expected = [[(0.55, 0.65), (0.5 - half, 0.5 + half)], [(0.65, 0.55), (0.5 + half, 0.5 - half)]]
     assert numpy.array(sorted(numpy.array(lines).tolist())) == pytest.approx(numpy.array(expected))
 
+
 # see https://github.com/moss-xyz/matplotlib-map-utils/issues/39
-@pytest.mark.parametrize("options", [
-    {},
-    {"linecolor": "red", "linewidth": 3},
-])
+@pytest.mark.parametrize(
+    "options",
+    [
+        {},
+        {"linecolor": "red", "linewidth": 3},
+    ],
+)
 def test_detail_indicator_class_matches_function(new_map, pixels, options):
     fig_func, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
     indicate_detail(ax, iax, 3857, 3857, **options)
@@ -191,11 +241,15 @@ def test_detail_indicator_class_matches_function(new_map, pixels, options):
     DetailIndicator(**options).create(ax, iax, 3857, 3857)
     assert numpy.array_equal(pixels(fig_func), pixels(fig_class))
 
+
 # This is on purpose: the indicator looks best when all of its lines match, so they can't be styled separately
-@pytest.mark.parametrize("options, color, width", [
-    ({}, "black", 1),
-    ({"linecolor": "red", "linewidth": 3}, "red", 3),
-])
+@pytest.mark.parametrize(
+    "options, color, width",
+    [
+        ({}, "black", 1),
+        ({"linecolor": "red", "linewidth": 3}, "red", 3),
+    ],
+)
 def test_connectors_match_the_box(new_map, options, color, width):
     _, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
     indicate_detail(ax, iax, 3857, 3857, **options)

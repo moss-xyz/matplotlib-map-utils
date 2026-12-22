@@ -48,7 +48,7 @@ This package is available on PyPi, and can be installed like so:
 
 The requirements for this package are:
 
-* `python >= 3.10` (due to the use of the pipe operator to concatenate dictionaries and types)
+* `python >= 3.11` (older versions no longer receive security updates; if you are using Python 3.10, `v4.1.4` is the last version that supports it)
 
 * `matplotlib >= 3.9` (might work with lower versions but not guaranteed)
 

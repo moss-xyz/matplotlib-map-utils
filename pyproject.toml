@@ -10,7 +10,7 @@ authors = [
 ]
 description = "A suite of tools for creating maps in matplotlib"
 readme = "README.md"
-requires-python = ">=3.10"
+requires-python = ">=3.11"
 classifiers = [
     "Programming Language :: Python :: 3",
     "License :: OSI Approved :: GNU General Public License (GPL)",
@@ -34,13 +34,35 @@ exclude = ["matplotlib_map_utils.scratch*", "site*", "docs*", "tests*"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 
+[tool.ruff]
+line-length = 120
+# The generators mirror the examples in the documentation, which are laid out to be read
+extend-exclude = ["docs"]
+
+[tool.ruff.lint]
+# Only the rules that find likely mistakes: F and E9 (pyflakes, syntax errors), E722 (bare except), and B (bugbear)
+# plus I, which keeps imports in order. Layout is left to `ruff format`.
+select = ["E9", "F", "E722", "B", "I"]
+ignore = [
+    "B028", # warnings without a stacklevel
+    "B905", # zip() without strict, as lists of different lengths are often expected (such as colours for segments)
+]
+
+[tool.ruff.lint.per-file-ignores]
+"matplotlib_map_utils/validation/__init__.py" = ["F403"] # it only exists to pass on everything in __all__
+
 [dependency-groups]
 # Kept separate from dev, so that running the tests doesn't need everything used to build the docs
 test = [
     "pytest>=8",
 ]
+# Pinned, as a new version can change how code is formatted, which would make CI fail without any change to the code
+lint = [
+    "ruff==0.17.8",
+]
 dev = [
     {include-group = "test"},
+    {include-group = "lint"},
     "contextily>=1.6.2",
     "geopandas>=1.1.1",
     "ipykernel>=6.30.1",

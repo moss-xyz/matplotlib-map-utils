@@ -68,7 +68,7 @@ contiguous.plot(ax=ax)
 # Creating an InsetMap object that we want to place in the lower-right corner of the axis, 
 # Note that here, we do not specify the "parent" axis (ax)
 # Note that we also tell it what data we are going to want to plot there, but this is optional!
-im = InsetMap("lower left", imsize=0.8, pad=0.1, to_plot={"data":hawaii}, xticks=[], yticks=[])
+im = InsetMap(location="lower left", imsize=0.8, pad=0.1, to_plot={"data":hawaii}, xticks=[], yticks=[])
 # The InsetMap can then be added using create()
 # Note that this is DIFFERENT than NorthArrow and ScaleBar objects, which rely on add_artist()!
 iax = im.create(ax)
@@ -157,7 +157,7 @@ matplotlib.pyplot.close()
 # One common use-case for this would be displaying a map of the US as you plot multiple individual US states
 
 # Defining the inset map
-im = InsetMap("lower left", imsize=0.8, pad=0.05, xticks=[], yticks=[], 
+im = InsetMap(location="lower left", imsize=0.8, pad=0.05, xticks=[], yticks=[], 
 							to_plot=[{"data":contiguous, "kwargs":{"facecolor":"red"}}])
 
 # Creating 1x3 subplots
@@ -280,7 +280,7 @@ matplotlib.pyplot.close()
 #------------------------------------------------
 
 # Defining the inset map
-im = InsetMap("upper right", imsize=1, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":contiguous}])
+im = InsetMap(location="upper right", imsize=1, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":contiguous}])
 
 # Creating a plot of Georgia
 fig, ax = new_map(1,1, figsize=(5,5))
@@ -326,7 +326,7 @@ matplotlib.pyplot.close()
 #------------------------------------------------
 
 # Defining the inset map, which will be of Washington, DC (!)
-im = InsetMap("lower right", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":washington_dc}])
+im = InsetMap(location="lower right", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":washington_dc}])
 
 # Creating a plot of the contiguous US
 fig, ax = new_map(1,1, figsize=(5,5))
@@ -347,7 +347,7 @@ matplotlib.pyplot.close()
 #------------------------------------------------
 
 # The code below is the same, except for the very last function
-im = InsetMap("lower right", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":washington_dc}])
+im = InsetMap(location="lower right", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":washington_dc}])
 
 fig, ax = new_map(1,1, figsize=(5,5))
 contiguous.plot(ax=ax)
@@ -365,7 +365,7 @@ matplotlib.pyplot.close()
 #------------------------------------------------
 
 # Setting up an inset map
-im = InsetMap("lower left", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":states.query("NAME=='Georgia'")}])
+im = InsetMap(location="lower left", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":states.query("NAME=='Georgia'")}])
 
 # What will be changed for each extent indicator
 modifications = [
@@ -384,5 +384,5 @@ for ax,m in zip(axs.flatten(), modifications):
 	iax = im.create(ax) # creating the inset map
 	indicate_detail(ax, iax, 3857, 3857, **m)
 
-matplotlib.pyplot.savefig("./detail_indicator.png", bbox_inches="tight")
+matplotlib.pyplot.savefig("./detail_indicator_custom.png", bbox_inches="tight")
 matplotlib.pyplot.close()

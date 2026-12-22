@@ -6,47 +6,57 @@
 ### IMPORTING PACKAGES ###
 
 # Default packages
-import warnings
-import math
 import copy
+import math
+import warnings
+
+# The types we use in this script
+from typing import Literal
+
+import matplotlib.artist
+import matplotlib.font_manager
+import matplotlib.lines
+import matplotlib.offsetbox
+import matplotlib.patches
+import matplotlib.patheffects
+import matplotlib.pyplot
+
 # Math packages
 import numpy
+
+# Graphical packages
+import PIL.Image
+
 # Geo packages
 import pyproj
 from great_circle_calculator.great_circle_calculator import distance_between_points
-# Graphical packages
-import PIL.Image
-import matplotlib.artist
-import matplotlib.lines
-import matplotlib.pyplot
-import matplotlib.patches
-import matplotlib.patheffects
-import matplotlib.offsetbox
-import matplotlib.font_manager
 from matplotlib.backends.backend_agg import FigureCanvasAgg
-# The types we use in this script
-from typing import Literal
+
 # The information contained in our helper scripts (validation and defaults)
 from .. import config
 from ..validation import scale_bar as sbt
 from ..validation.shared import _aob_kwargs, _replace_false
+
 ### CLASSES ###
 
+
 class ScaleBar(matplotlib.artist.Artist):
-    
     ## INITIALIZATION ##
-    def __init__(self, size: str=None, style: sbt.ScaleBarStyle="boxes",
-                       location: sbt.Location="upper right",
-                       bar: None | bool | sbt.ScaleBarBarDict=None,
-                       units: None | bool | sbt.ScaleBarUnitsDict=None,
-                       labels: None | bool | sbt.ScaleBarLabelsDict=None,
-                       text: None | bool | sbt.ScaleBarTextDict=None,
-                       aob: None | bool | sbt.ScaleBarAobDict=None,
-                       zorder: int=99,
-                       ):
+    def __init__(
+        self,
+        size: str = None,
+        style: sbt.ScaleBarStyle = "boxes",
+        location: sbt.Location = "upper right",
+        bar: None | bool | sbt.ScaleBarBarDict = None,
+        units: None | bool | sbt.ScaleBarUnitsDict = None,
+        labels: None | bool | sbt.ScaleBarLabelsDict = None,
+        text: None | bool | sbt.ScaleBarTextDict = None,
+        aob: None | bool | sbt.ScaleBarAobDict = None,
+        zorder: int = 99,
+    ):
         # Starting up the object with the base properties of a matplotlib Artist
         matplotlib.artist.Artist.__init__(self)
-        
+
         # If a dictionary is passed to any of the elements, validate that it is "correct", and then store the information
         # Note that we also merge the provided dict with the default style dict, so no keys are missing
         # Every component is needed to make a scale bar, so they can't be turned off
@@ -58,23 +68,23 @@ class ScaleBar(matplotlib.artist.Artist):
         self._style = primary.style
         self._location = primary.location
         self._zorder = primary.zorder
-        
+
         # Shared elements for both ticked and boxed bars
         # This validation is dependent on the type of bar we are constructing
         # So we modify the validation dictionary to remove the keys that are not relevant (throwing a warning if they exist in the input)
         def _build(model, input_val, extra=None):
             data = input_val.copy() if isinstance(input_val, dict) else {}
-            data['size'] = self._size
+            data["size"] = self._size
             if extra is not None:
                 data.update(extra)
             return model(**data).model_dump()
-            
+
         self._bar = _build(sbt.ScaleBarBarModel, bar)
         self._text = _build(sbt.ScaleBarTextModel, text)
         # Pass text dict into labels/units so text cascade is resolved at validation time
         _text_dict = self._text if isinstance(self._text, dict) else None
-        self._units = _build(sbt.ScaleBarUnitsModel, units, extra={'text': _text_dict} if _text_dict else None)
-        self._labels = _build(sbt.ScaleBarLabelsModel, labels, extra={'text': _text_dict} if _text_dict else None)
+        self._units = _build(sbt.ScaleBarUnitsModel, units, extra={"text": _text_dict} if _text_dict else None)
+        self._labels = _build(sbt.ScaleBarLabelsModel, labels, extra={"text": _text_dict} if _text_dict else None)
         self._aob = _build(sbt.ScaleBarAobModel, aob)
 
     ## INTERNAL PROPERTIES ##
@@ -89,7 +99,7 @@ class ScaleBar(matplotlib.artist.Artist):
         return self._style
 
     @style.setter
-    def style(self, val: Literal["boxes","ticks"]):
+    def style(self, val: Literal["boxes", "ticks"]):
         self._style = sbt.ScaleBarPrimaryModel(style=val, location=self._location, zorder=self._zorder).style
 
     # location/loc
@@ -98,15 +108,41 @@ class ScaleBar(matplotlib.artist.Artist):
         return self._location
 
     @location.setter
-    def location(self, val: Literal["upper right", "upper left", "lower left", "lower right", "center left", "center right", "lower center", "upper center", "center"]):
+    def location(
+        self,
+        val: Literal[
+            "upper right",
+            "upper left",
+            "lower left",
+            "lower right",
+            "center left",
+            "center right",
+            "lower center",
+            "upper center",
+            "center",
+        ],
+    ):
         self._location = sbt.ScaleBarPrimaryModel(style=self._style, location=val, zorder=self._zorder).location
-    
+
     @property
     def loc(self):
         return self._location
 
     @loc.setter
-    def loc(self, val: Literal["upper right", "upper left", "lower left", "lower right", "center left", "center right", "lower center", "upper center", "center"]):
+    def loc(
+        self,
+        val: Literal[
+            "upper right",
+            "upper left",
+            "lower left",
+            "lower right",
+            "center left",
+            "center right",
+            "lower center",
+            "upper center",
+            "center",
+        ],
+    ):
         self._location = sbt.ScaleBarPrimaryModel(style=self._style, location=val, zorder=self._zorder).location
 
     # bar
@@ -116,11 +152,11 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @bar.setter
     def bar(self, val: dict):
-        val, = _replace_false(bar=val)
+        (val,) = _replace_false(bar=val)
         data = val.copy() if isinstance(val, dict) else {}
-        data['size'] = self._size
+        data["size"] = self._size
         self._bar = sbt.ScaleBarBarModel(**data).model_dump()
-    
+
     # units
     @property
     def units(self):
@@ -128,13 +164,13 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @units.setter
     def units(self, val: dict):
-        val, = _replace_false(units=val)
+        (val,) = _replace_false(units=val)
         data = val.copy() if isinstance(val, dict) else {}
-        data['size'] = self._size
+        data["size"] = self._size
         if isinstance(self._text, dict):
-            data['text'] = self._text
+            data["text"] = self._text
         self._units = sbt.ScaleBarUnitsModel(**data).model_dump()
-    
+
     # labels
     @property
     def labels(self):
@@ -142,13 +178,13 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @labels.setter
     def labels(self, val: dict):
-        val, = _replace_false(labels=val)
+        (val,) = _replace_false(labels=val)
         data = val.copy() if isinstance(val, dict) else {}
-        data['size'] = self._size
+        data["size"] = self._size
         if isinstance(self._text, dict):
-            data['text'] = self._text
+            data["text"] = self._text
         self._labels = sbt.ScaleBarLabelsModel(**data).model_dump()
-    
+
     # text
     @property
     def text(self):
@@ -156,11 +192,11 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @text.setter
     def text(self, val: dict):
-        val, = _replace_false(text=val)
+        (val,) = _replace_false(text=val)
         data = val.copy() if isinstance(val, dict) else {}
-        data['size'] = self._size
+        data["size"] = self._size
         self._text = sbt.ScaleBarTextModel(**data).model_dump()
-    
+
     # aob
     @property
     def aob(self):
@@ -168,11 +204,11 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @aob.setter
     def aob(self, val: dict):
-        val, = _replace_false(aob=val)
+        (val,) = _replace_false(aob=val)
         data = val.copy() if isinstance(val, dict) else {}
-        data['size'] = self._size
+        data["size"] = self._size
         self._aob = sbt.ScaleBarAobModel(**data).model_dump()
-    
+
     # zorder
     @property
     def zorder(self):
@@ -181,7 +217,7 @@ class ScaleBar(matplotlib.artist.Artist):
     @zorder.setter
     def zorder(self, val: int):
         self._zorder = sbt.ScaleBarPrimaryModel(style=self._style, location=self._location, zorder=val).zorder
-    
+
     ## COPY FUNCTION ##
     # This is solely to get around matplotlib's restrictions around re-using an artist across multiple axes
     # Instead, you can use add_artist() like normal, but with add_artist(na.copy())
@@ -198,32 +234,45 @@ class ScaleBar(matplotlib.artist.Artist):
         # when savefig(dpi=...) differs from the figure construction dpi.
         _bar = copy.deepcopy(self._bar)
         if _bar.get("raster_dpi", None) is None:
-            _raster_dpi, _ = _resolve_raster_dpi(
-                _bar, self.axes.get_figure(), renderer=renderer
-            )
+            _raster_dpi, _ = _resolve_raster_dpi(_bar, self.axes.get_figure(), renderer=renderer)
             _bar["raster_dpi"] = _raster_dpi
         # Can re-use the drawing function we already established, but return the object instead
-        sb_artist = scale_bar(ax=self.axes, style=self._style, location=self._location, draw=False,
-                                    bar=_bar, units=self._units,
-                                    labels=self._labels, text=self._text, aob=self._aob,
-                                    zorder=self._zorder)
+        sb_artist = scale_bar(
+            ax=self.axes,
+            style=self._style,
+            location=self._location,
+            draw=False,
+            bar=_bar,
+            units=self._units,
+            labels=self._labels,
+            text=self._text,
+            aob=self._aob,
+            zorder=self._zorder,
+        )
         # This handles the actual drawing
         sb_artist.axes = self.axes
         sb_artist.set_figure(self.axes.get_figure())
         sb_artist.set_zorder(self._zorder)
         sb_artist.draw(renderer)
 
+
 ### DRAWING FUNCTIONS ###
 
-def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
-                  location: sbt.Location="upper right",
-                  bar: None | bool | sbt.ScaleBarBarDict=None,
-                  units: None | bool | sbt.ScaleBarUnitsDict=None,
-                  labels: None | bool | sbt.ScaleBarLabelsDict=None,
-                  text: None | bool | sbt.ScaleBarTextDict=None,
-                  aob: None | bool | sbt.ScaleBarAobDict=None,
-                  zorder: int=99,
-                  return_aob: bool=True,):
+
+def scale_bar(
+    ax,
+    draw=True,
+    size: str = None,
+    style: sbt.ScaleBarStyle = "boxes",
+    location: sbt.Location = "upper right",
+    bar: None | bool | sbt.ScaleBarBarDict = None,
+    units: None | bool | sbt.ScaleBarUnitsDict = None,
+    labels: None | bool | sbt.ScaleBarLabelsDict = None,
+    text: None | bool | sbt.ScaleBarTextDict = None,
+    aob: None | bool | sbt.ScaleBarAobDict = None,
+    zorder: int = 99,
+    return_aob: bool = True,
+):
     # For the default function mode, dispatch to the Artist class so final
     # rasterization happens at draw-time with the active renderer dpi.
     if draw == True and return_aob == True:
@@ -254,19 +303,20 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     # Note that we also merge the provided dict with the default style dict, so no keys are missing
     # Every component is needed to make a scale bar, so they can't be turned off
     bar, units, labels, text, aob = _replace_false(bar=bar, units=units, labels=labels, text=text, aob=aob)
+
     def _build(model, input_val, extra=None):
         data = input_val.copy() if isinstance(input_val, dict) else {}
-        data['size'] = _size
+        data["size"] = _size
         if extra is not None:
             data.update(extra)
         return model(**data).model_dump()
-        
+
     _bar = _build(sbt.ScaleBarBarModel, bar)
     _text = _build(sbt.ScaleBarTextModel, text)
     # Pass text dict into labels/units so text cascade is resolved at validation time
     _text_dict = _text if isinstance(_text, dict) else None
-    _units = _build(sbt.ScaleBarUnitsModel, units, extra={'text': _text_dict} if _text_dict else None)
-    _labels = _build(sbt.ScaleBarLabelsModel, labels, extra={'text': _text_dict} if _text_dict else None)
+    _units = _build(sbt.ScaleBarUnitsModel, units, extra={"text": _text_dict} if _text_dict else None)
+    _labels = _build(sbt.ScaleBarLabelsModel, labels, extra={"text": _text_dict} if _text_dict else None)
     _aob = _build(sbt.ScaleBarAobModel, aob)
 
     # Raster controls for the temporary rendered image.
@@ -282,7 +332,7 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
             d["fontsize"] = _convert_font_size(d["fontsize"])
     # Note: text cascade (text -> labels/units) is now handled at validation time
     # in ScaleBarLabelsModel and ScaleBarUnitsModel model validators
-    
+
     ##### CONFIG #####
 
     # First, ensuring matplotlib knows the correct dimensions for everything
@@ -294,10 +344,18 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     bar_max, bar_length, units_label, major_div, minor_div = _config_bar(ax, _bar)
 
     # Getting the config for the segments (width, label, etc.)
-    segments = _config_seg(bar_max, bar_length/major_div, major_div, minor_div, 
-                           _bar["minor_type"], _labels["style"],
-                           _labels["labels"], _labels["format"], _labels["format_int"])
-    
+    segments = _config_seg(
+        bar_max,
+        bar_length / major_div,
+        major_div,
+        minor_div,
+        _bar["minor_type"],
+        _labels["style"],
+        _labels["labels"],
+        _labels["format"],
+        _labels["format_int"],
+    )
+
     # Also setting the segment gap to be either the edgewidth or the tickwidth
     gap_width = _bar.get("edgewidth", _bar.get("edgewidth", 0))
 
@@ -312,63 +370,95 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
 
     # Defining the height and width of the bar
     # We call this "major" because we use the major divisions as the base for other calculations
-    major_width = (bar_length/major_div)*72
-    major_height = _bar["height"]*72
+    major_width = (bar_length / major_div) * 72
+    major_height = _bar["height"] * 72
 
     # Initializing the bar with an invisible spacer, to align it with the text later
     # if all of these conditions are met, we do not need a spacer
-    if _labels["style"] == "last_only" and major_div==1 and (minor_div==1 or minor_div==0):
+    if _labels["style"] == "last_only" and major_div == 1 and (minor_div == 1 or minor_div == 0):
         bar_artists = []
     # If we have minor divs, it will be equal to half the minor width
     elif minor_div > 1:
-        bar_artists = [_make_boxes(major_width/minor_div/2, major_height, "none", "none", gap_width)]
+        bar_artists = [_make_boxes(major_width / minor_div / 2, major_height, "none", "none", gap_width)]
     # if we don't, it will be equal to half the major width
     else:
-        bar_artists = [_make_boxes(major_width/2, major_height, "none", "none", gap_width)]
+        bar_artists = [_make_boxes(major_width / 2, major_height, "none", "none", gap_width)]
 
     # If we are making a bar with boxes:
     if _style == "boxes":
         # First increasing the length of the number of facecolors and edgecolors to match the number of segments
-        bar_facecolors = _expand_list(_bar["facecolors"], (major_div*minor_div), how="cycle")
+        bar_facecolors = _expand_list(_bar["facecolors"], (major_div * minor_div), how="cycle")
         # These one has to be +1, because we have one more label (or tick) than divs (since labels (and ticks) are aligned on breaks)
-        bar_edgecolors = _expand_list(_bar["edgecolors"], (major_div*minor_div)+1, how="cycle")
+        bar_edgecolors = _expand_list(_bar["edgecolors"], (major_div * minor_div) + 1, how="cycle")
 
         # Getting the widths of the boxes from our segments
         # Note we drop the last segment - that is purely for the max value of the bar, which we don't represent with a segment, but does have a label
-        box_widths = [s["width"] for s in segments[:-1] if s["type"]!="spacer"]
+        box_widths = [s["width"] for s in segments[:-1] if s["type"] != "spacer"]
         # error checking the edge case when labels_style=="last_only" and major_div==1 and minor_div==0
-        if len(box_widths)==0:
+        if len(box_widths) == 0:
             box_widths = [segments[0]["width"]]
         # Now we actually make all the division boxes
-        bar_artists += [_make_boxes(w, major_height, f, e, _bar["edgewidth"]) for w,f,e in zip(box_widths, bar_facecolors, bar_edgecolors)]
+        bar_artists += [
+            _make_boxes(w, major_height, f, e, _bar["edgewidth"])
+            for w, f, e in zip(box_widths, bar_facecolors, bar_edgecolors)
+        ]
 
     # If instead we are making it with ticks:
     elif _style == "ticks":
         # First increasing the length of the number of facecolors and edgecolors to match the number of segments
-        bar_basecolors = _expand_list(_bar["basecolors"], (major_div*minor_div), how="cycle")
+        bar_basecolors = _expand_list(_bar["basecolors"], (major_div * minor_div), how="cycle")
         # These one has to be +1, because we have one more label (or tick) than divs (since labels (and ticks) are aligned on breaks)
-        bar_tickcolors = _expand_list(_bar["tickcolors"], (major_div*minor_div)+1, how="cycle")
+        bar_tickcolors = _expand_list(_bar["tickcolors"], (major_div * minor_div) + 1, how="cycle")
 
         # Uniquely, we need the height of the minor ticks here
         minor_height = major_height * _bar["minor_frac"]
         # Then appending the fully-built bar of ticks
-        bar_artists += [_make_ticks(fig_temp, segments, _bar["tick_loc"], bar_max, bar_length, 
-                                    major_width, major_height, minor_height, 
-                                    bar_basecolors, bar_tickcolors, _bar["tickwidth"])]
-        
+        bar_artists += [
+            _make_ticks(
+                fig_temp,
+                segments,
+                _bar["tick_loc"],
+                bar_max,
+                bar_length,
+                major_width,
+                major_height,
+                minor_height,
+                bar_basecolors,
+                bar_tickcolors,
+                _bar["tickwidth"],
+            )
+        ]
+
     # If the units text is supposed to be aligned with the bar, then we add it to the end of the list in its own container
     if _units["loc"] == "bar":
         # If we're reversing everything, need the text to appear on the other side
         if _bar["reverse"] == True:
             units_ha = "right"
-            units_x = major_width - _units["fontsize"]/2
+            units_x = major_width - _units["fontsize"] / 2
         else:
             units_ha = "left"
-            units_x = _units["fontsize"]/2
-        bar_artists.append(_make_text(major_width, None, "none", "none", gap_width,
-                                            units_label, units_x, None, "center_baseline", units_ha, _units["textcolor"], _units["fontsize"], 
-                                            _units["rotation"], _units["rotation_mode"], _units["stroke_width"], _units["stroke_color"],
-                                            **{k:v for k,v in _units.items() if k in ["fontfamily","fontstyle","fontweight"]}))
+            units_x = _units["fontsize"] / 2
+        bar_artists.append(
+            _make_text(
+                major_width,
+                None,
+                "none",
+                "none",
+                gap_width,
+                units_label,
+                units_x,
+                None,
+                "center_baseline",
+                units_ha,
+                _units["textcolor"],
+                _units["fontsize"],
+                _units["rotation"],
+                _units["rotation_mode"],
+                _units["stroke_width"],
+                _units["stroke_color"],
+                **{k: v for k, v in _units.items() if k in ["fontfamily", "fontstyle", "fontweight"]},
+            )
+        )
 
     # If needed, reverse the order of the boxes
     if _bar["reverse"] == True:
@@ -384,13 +474,13 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
             segments[-1]["label"] += f" {units_label}"
         else:
             segments[-1]["label"] = units_label
-    
+
     # other text inputs
-    label_textcolors = _expand_list(_labels["textcolors"], (major_div*minor_div)+1, how="cycle")
-    label_height = _labels["fontsize"] + _labels["stroke_width"]*2
+    label_textcolors = _expand_list(_labels["textcolors"], (major_div * minor_div) + 1, how="cycle")
+    label_height = _labels["fontsize"] + _labels["stroke_width"] * 2
     label_y = _labels["stroke_width"]
     if _labels["style"] == "last_only":
-        if major_div==1 and (minor_div==1 or minor_div==0):
+        if major_div == 1 and (minor_div == 1 or minor_div == 0):
             label_ha = "center"
         elif _bar["reverse"] == True:
             label_ha = "left"
@@ -402,11 +492,30 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     # Creating the label artists
     label_artists = []
     # We already established the widths with the _config_seg function
-    label_artists += [(_make_text(l["length"], label_height, "none", "none", gap_width,
-                                       l["label"], l["length"]/2, label_y, "bottom", label_ha, c, _labels["fontsize"], 
-                                       _labels["rotation"], _labels["rotation_mode"], _labels["stroke_width"], _labels["stroke_color"],
-                                       **{k:v for k,v in _labels.items() if k in ["fontfamily","fontstyle","fontweight"]})) 
-                    for l,c in zip(segments, label_textcolors)]
+    label_artists += [
+        (
+            _make_text(
+                l["length"],
+                label_height,
+                "none",
+                "none",
+                gap_width,
+                l["label"],
+                l["length"] / 2,
+                label_y,
+                "bottom",
+                label_ha,
+                c,
+                _labels["fontsize"],
+                _labels["rotation"],
+                _labels["rotation_mode"],
+                _labels["stroke_width"],
+                _labels["stroke_color"],
+                **{k: v for k, v in _labels.items() if k in ["fontfamily", "fontstyle", "fontweight"]},
+            )
+        )
+        for l, c in zip(segments, label_textcolors)
+    ]
 
     # If needed, reverse the order of the text
     if _bar["reverse"] == True:
@@ -415,7 +524,7 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
         pack_align = "right"
     else:
         pack_align = "left"
-    
+
     # Now creating an HPacker for the text objects with zero padding and zero separation
     label_pack = matplotlib.offsetbox.HPacker(children=label_artists, pad=0, sep=0)
 
@@ -425,18 +534,20 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     major_elements = [bar_pack, label_pack]
 
     # Reversing the order if we want the text above the bar
-    if _labels["loc"]=="above":
+    if _labels["loc"] == "above":
         major_elements.reverse()
-    
+
     # Vertically stacking the elements
-    major_pack = matplotlib.offsetbox.VPacker(children=major_elements, sep=_labels["sep"], pad=_labels["pad"], align=pack_align)
+    major_pack = matplotlib.offsetbox.VPacker(
+        children=major_elements, sep=_labels["sep"], pad=_labels["pad"], align=pack_align
+    )
 
     ##### UNITS (OPPOSITE ONLY) #####
     # This is only relevant if loc for units is set to opposite!
     # Which puts them on the opposite side of the text units
-    if _units["loc"]=="opposite":
-        if _bar["reverse"]==True:
-            units_x = major_width/2
+    if _units["loc"] == "opposite":
+        if _bar["reverse"] == True:
+            units_x = major_width / 2
             units_ha = "left"
             units_align = "left"
         else:
@@ -444,17 +555,34 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
             units_ha = "right"
             units_align = "right"
         # Making the units text
-        units = _make_text(major_width*1.5, None, "none", "none", gap_width,
-                                 units_label, units_x, None, "center_baseline", units_ha, _units["textcolor"], _units["fontsize"], 
-                                 _units["rotation"], _units["rotation_mode"], _units["stroke_width"], _units["stroke_color"],
-                                 **{k:v for k,v in _units.items() if k in ["fontfamily","fontstyle","fontweight"]})
+        units = _make_text(
+            major_width * 1.5,
+            None,
+            "none",
+            "none",
+            gap_width,
+            units_label,
+            units_x,
+            None,
+            "center_baseline",
+            units_ha,
+            _units["textcolor"],
+            _units["fontsize"],
+            _units["rotation"],
+            _units["rotation_mode"],
+            _units["stroke_width"],
+            _units["stroke_color"],
+            **{k: v for k, v in _units.items() if k in ["fontfamily", "fontstyle", "fontweight"]},
+        )
         # Stacking with the other elements
         units_elements = [units, major_pack]
-        
-        if _labels["loc"]=="above":
+
+        if _labels["loc"] == "above":
             units_elements.reverse()
-        
-        major_pack = matplotlib.offsetbox.VPacker(children=units_elements, sep=_units["sep"], pad=_units["pad"], align=units_align)
+
+        major_pack = matplotlib.offsetbox.VPacker(
+            children=units_elements, sep=_units["sep"], pad=_units["pad"], align=units_align
+        )
 
     ##### RENDERING #####
     # Here, we have to render the scale bar as an image on the temporary fig and ax we made
@@ -473,18 +601,22 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     offset_img = matplotlib.offsetbox.OffsetImage(
         img_scale_bar,
         origin="upper",
-        zoom=72/fig_temp.dpi,
+        zoom=72 / fig_temp.dpi,
         interpolation=_bar.get("interpolation", "none"),
         dpi_cor=_bar.get("dpi_cor", True),
         resample=_bar.get("resample", False),
     )
     # If desired, we can just return the rendered image in the final OffsetImage
     # This will override any aob or draw selections! Only the OffsetImage is returned!
-    if return_aob==False:
+    if return_aob == False:
         if aob is not None:
-            warnings.warn(f"return_aob is set to False, but aob is not None: the settings for aob will be ignored, and an OffsetImage will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing.")
-        if draw==True:
-            warnings.warn(f"return_aob is set to False, but draw is set to True: an OffsetImage of the ScaleBar will be returned by not drawn on the axis, which can be placed in an AnchoredOffsetBox of your choosing.")
+            warnings.warn(
+                "return_aob is set to False, but aob is not None: the settings for aob will be ignored, and an OffsetImage will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing."
+            )
+        if draw == True:
+            warnings.warn(
+                "return_aob is set to False, but draw is set to True: an OffsetImage of the ScaleBar will be returned by not drawn on the axis, which can be placed in an AnchoredOffsetBox of your choosing."
+            )
         return offset_img
 
     # Then the offset image is placed in an AnchoredOffsetBox
@@ -499,7 +631,7 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     if _aob["alpha"]:
         aob_img.patch.set_alpha(_aob["alpha"])
         aob_img.patch.set_visible(True)
-    
+
     aob_img.set_zorder(_zorder)
 
     # Finally, adding to the axis
@@ -509,57 +641,79 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     else:
         return aob_img
 
+
 # This is a convenience function for creating two scale bars, with different units, aligned with each other
 # The bars should be identical except for the units and the divisions
 # NOTE: still under development, will tidy up if there is usage of it
-def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
-                  location: sbt.Location="upper right",
-                  units_dual=["mi","km"], bar_maxes=[None,None], bar_lengths=[None,None], major_divs=[None, None], minor_divs=[None, None],
-                  bar: None | bool | sbt.ScaleBarBarDict=None,
-                  units: None | bool | sbt.ScaleBarUnitsDict=None,
-                  labels: None | bool | sbt.ScaleBarLabelsDict=None,
-                  text: None | bool | sbt.ScaleBarTextDict=None,
-                  aob: None | bool | sbt.ScaleBarAobDict=None,
-                  zorder: int=99,
-                  pad=0, sep=0,
-                  return_aob: bool=True
-                  ):
-    
+def dual_bars(
+    ax,
+    draw=True,
+    size: str = None,
+    style: sbt.ScaleBarStyle = "boxes",
+    location: sbt.Location = "upper right",
+    units_dual=("mi", "km"),
+    bar_maxes=(None, None),
+    bar_lengths=(None, None),
+    major_divs=(None, None),
+    minor_divs=(None, None),
+    bar: None | bool | sbt.ScaleBarBarDict = None,
+    units: None | bool | sbt.ScaleBarUnitsDict = None,
+    labels: None | bool | sbt.ScaleBarLabelsDict = None,
+    text: None | bool | sbt.ScaleBarTextDict = None,
+    aob: None | bool | sbt.ScaleBarAobDict = None,
+    zorder: int = 99,
+    pad=0,
+    sep=0,
+    return_aob: bool = True,
+):
+
     primary = sbt.ScaleBarPrimaryModel(style=style, location=location, zorder=zorder)
     _style = primary.style
     _location = primary.location
     _zorder = primary.zorder
-    
+
     _size = size if size is not None else config.DEFAULT_SIZE
-    
+
     # Doing this here as well means there is only one warning, instead of one for each bar
     bar, units, labels, text, aob = _replace_false(bar=bar, units=units, labels=labels, text=text, aob=aob)
-    
+
     def _build(model, input_val):
         data = input_val.copy() if isinstance(input_val, dict) else {}
-        data['size'] = _size
+        data["size"] = _size
         return model(**data).model_dump()
-        
+
     _bar = _build(sbt.ScaleBarBarModel, bar)
     _aob = _build(sbt.ScaleBarAobModel, aob)
 
     ##### CREATION #####
     # Setting up the order of some other settings (label location, tick location)
-    labels_loc = ["above","below"]
-    tick_loc = ["above","below"]
+    labels_loc = ["above", "below"]
+    ticks_loc = ["above", "below"]
     # Creating each bar in turn
     bars = []
-    for unit,max,length,major_div,minor_div,label_loc,tick_loc in zip(units_dual, bar_maxes, bar_lengths, major_divs, minor_divs, labels_loc, tick_loc):
+    for unit, max, length, major_div, minor_div, label_loc, tick_loc in zip(
+        units_dual, bar_maxes, bar_lengths, major_divs, minor_divs, labels_loc, ticks_loc
+    ):
         # Making the settings for each possible selection
-        bar_settings = {"unit":unit, "max":max, "length":length, "major_div":major_div, "minor_div":minor_div}
+        bar_settings = {"unit": unit, "max": max, "length": length, "major_div": major_div, "minor_div": minor_div}
         if _style == "ticks":
             bar_settings["tick_loc"] = tick_loc
         # None and True both mean "use the defaults", but the location still needs to be set
-        label_settings = (labels if isinstance(labels, dict) else {}) | {"loc":label_loc}
+        label_settings = (labels if isinstance(labels, dict) else {}) | {"loc": label_loc}
         # Creating a bar
         # Because draw is False and return_aob is false, an OffsetImage will be returned
-        b = scale_bar(ax, draw=False, size=size, style=style, location="lower left", 
-                      bar=(_bar | bar_settings), units=units, labels=label_settings, text=text, return_aob=False)
+        b = scale_bar(
+            ax,
+            draw=False,
+            size=size,
+            style=style,
+            location="lower left",
+            bar=(_bar | bar_settings),
+            units=units,
+            labels=label_settings,
+            text=text,
+            return_aob=False,
+        )
         bars.append(b)
 
     ##### PACKING  #####
@@ -580,15 +734,19 @@ def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     aob_pack = matplotlib.offsetbox.AnchoredOffsetbox(loc=_location, child=pack, **_aob_kwargs(_aob))
     # Finding if and how much we need to nudge either image
     aob_pack = _align_dual(ax, aob_pack, bar_vertical, _bar["reverse"])
-    
+
     ##### FINAL RENDER #####
     # If desired, we can just return the final packer
     # This will override any aob or draw selections! Only the Packer is returned!
-    if return_aob==False:
+    if return_aob == False:
         if aob is not None:
-            warnings.warn(f"return_aob is set to False, but aob is not None: the settings for aob will be ignored, and a Packer will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing.")
-        if draw==True:
-            warnings.warn(f"return_aob is set to False, but draw is set to True: the settings for draw will be ignored, and a Packer will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing.")
+            warnings.warn(
+                "return_aob is set to False, but aob is not None: the settings for aob will be ignored, and a Packer will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing."
+            )
+        if draw == True:
+            warnings.warn(
+                "return_aob is set to False, but draw is set to True: the settings for draw will be ignored, and a Packer will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing."
+            )
         return pack
 
     # Also setting the facecolor and transparency of the box
@@ -601,7 +759,7 @@ def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     if _aob["alpha"]:
         aob_pack.patch.set_alpha(_aob["alpha"])
         aob_pack.patch.set_visible(True)
-    
+
     aob_pack.set_zorder(_zorder)
 
     # Finally, adding to the axis
@@ -611,13 +769,15 @@ def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     else:
         return aob_pack
 
+
 ### OTHER FUNCTIONS ###
 
 #
 
 # _aob_kwargs and _replace_false are imported from validation.shared
 
-# This function handles the configuration steps 
+
+# This function handles the configuration steps
 # (i.e. calculating the length of the bar, its divisions, etc.)
 # that are shared across all the different scale bars
 def _config_bar(ax, bar):
@@ -636,41 +796,45 @@ def _config_bar(ax, bar):
     # Finding the size of the bar in inches
     # and the size of the bar in the units requested by the user
     # and the optimal major and minor bar divisions
-    bar_max, bar_length, bar_major_div, bar_minor_div = _config_bar_length(bar["max"], bar["length"], bar["major_mult"], bar["major_div"], ax_inches, ax_units, bar["projection"])
+    bar_max, bar_length, bar_major_div, bar_minor_div = _config_bar_length(
+        bar["max"], bar["length"], bar["major_mult"], bar["major_div"], ax_inches, ax_units, bar["projection"]
+    )
 
     ## DIVISIONS ##
     # We've done most of the work here - just need to see if we want a minor div or not
     # If one is provided, override what we calculated above
     if bar["minor_div"] is not None:
         if bar["minor_div"] <= 1:
-          bar_minor_div = 1
-        else: 
-          bar_minor_div = bar["minor_div"] 
+            bar_minor_div = 1
+        else:
+            bar_minor_div = bar["minor_div"]
     # Alternatively, if minor_type is "none", then we need to set to 1
     if bar["minor_type"] == "none":
         bar_minor_div = 1
-    
+
     # Returning everything
     return bar_max, bar_length, units_label, bar_major_div, bar_minor_div
+
 
 # A small function for calculating the number of 90 degree rotations that are being applied
 # So we know if the bar is in a vertical or a horizontal rotation
 def _config_bar_vert(degrees):
     # Figuring out how many quarter turns the rotation value is approximately
-    quarters = int(round(degrees/90,0))
-    
+    quarters = int(round(degrees / 90, 0))
+
     # EVEN quarter turns (0, 180, 360, -180) are considered horizontal
     # ODD quarter turns (90, 270, -90, -270) are considered vertical
     if quarters % 2 == 0:
         bar_vertical = False
     else:
         bar_vertical = True
-    
+
     return bar_vertical
+
 
 # This function determines the dimensions of the relevant axis, in the user's desired units
 def _config_bar_dim(ax, bar_vertical, bar_projection, bar_unit):
-    
+
     # Literally just getting the figure for the passed axis
     fig = ax.get_figure()
 
@@ -678,7 +842,7 @@ def _config_bar_dim(ax, bar_vertical, bar_projection, bar_unit):
     # get_window_extent() returns values in pixel coordinates
     # so dividing by dpi gets us the inches of the axis
     # Vertical scale bars are oriented against the y-axis (height)
-    if bar_vertical==True:
+    if bar_vertical == True:
         ax_inches = ax.patch.get_window_extent().height / fig.dpi
         min_lim, max_lim = ax.get_ylim()
     # Horizontal scale bars are oriented against the x-axis (width)
@@ -688,58 +852,69 @@ def _config_bar_dim(ax, bar_vertical, bar_projection, bar_unit):
     # This calculates the range from max to min on the axis of interest
     ax_range = abs(max_lim - min_lim)
 
-
     # If the user is using one of the custom overrides, we can stop here, basically
     if sbt._is_custom_projection(bar_projection):
         # Enforcing an empty units label here
         units_label = ""
         if bar_unit is not None:
-            warnings.warn(f"When bar['projection'] is set to '{bar_projection}', bar['unit'] will be ignored; you can set a custom label for the bar via the units argument, see documentation for details.")
+            warnings.warn(
+                f"When bar['projection'] is set to '{bar_projection}', bar['unit'] will be ignored; you can set a custom label for the bar via the units argument, see documentation for details."
+            )
         # If we're in pixels, just need to re-multiply ax_inches back out by fig.dpi
-        if bar_projection in ["px","pixel","pixels"]:
+        if bar_projection in ["px", "pixel", "pixels"]:
             ax_units = ax_inches * fig.dpi
         # If we're in points, need to multiply by 72
-        elif bar_projection in ["pt","point","points"]:
+        elif bar_projection in ["pt", "point", "points"]:
             ax_units = ax_inches * 72
         # If we're using the axis, then we can just use that directly!
-        elif bar_projection in ["dx","custom","axis"]:
+        elif bar_projection in ["dx", "custom", "axis"]:
             ax_units = ax_range
-    
+
     # Otherwise, we have more work to do!
     else:
         # Capturing the unit from the projection
         # (We use bar_vertical to index; 0 is for east-west axis, 1 is for north-south)
         units_proj = pyproj.CRS(bar_projection).axis_info[bar_vertical].unit_name
         # If the provided units are in degrees, we will convert ax_range to meters first
-        if units_proj=="degree":
-            warnings.warn(f"Provided CRS {bar_projection} uses degrees. An attempt will be made at conversion, but there will be accuracy issues: it is recommended that you use a projected CRS instead.")
+        if units_proj == "degree":
+            warnings.warn(
+                f"Provided CRS {bar_projection} uses degrees. An attempt will be made at conversion, but there will be accuracy issues: it is recommended that you use a projected CRS instead."
+            )
             ylim = ax.get_ylim()
             xlim = ax.get_xlim()
             # Using https://github.com/seangrogan/great_circle_calculator/blob/master/great_circle_calculator/great_circle_calculator.py
             # If the bar is vertical, we use the midpoint of the longitude (x-axis) and the max and min of the latitude (y-axis)
-            if bar_vertical==True:
-                ax_range = distance_between_points(((xlim[0]+xlim[1])/2, ylim[0]), ((xlim[0]+xlim[1])/2, ylim[1]))
+            if bar_vertical == True:
+                ax_range = distance_between_points(
+                    ((xlim[0] + xlim[1]) / 2, ylim[0]), ((xlim[0] + xlim[1]) / 2, ylim[1])
+                )
             # Otherwise, the opposite
             else:
-                ax_range = distance_between_points((xlim[0], (ylim[0]+ylim[1])/2), (xlim[1], (ylim[0]+ylim[1])/2))
+                ax_range = distance_between_points(
+                    (xlim[0], (ylim[0] + ylim[1]) / 2), (xlim[1], (ylim[0] + ylim[1]) / 2)
+                )
             # Setting units_proj to meters now
             units_proj = "m"
-            
+
         # If a projected CRS is provided instead...
         else:
             # Standardizing the projection unit
             try:
                 units_proj = sbt.units_standard[units_proj]
-            except:
-                warnings.warn(f"Units for specified projection ({units_proj}) are considered invalid; please use a different projection that conforms to an expected unit value (such as US survey feet or metres)")
+            except Exception:
+                warnings.warn(
+                    f"Units for specified projection ({units_proj}) are considered invalid; please use a different projection that conforms to an expected unit value (such as US survey feet or metres)"
+                )
                 return None
 
         # Standardizing the units specified by the user
         # This means we will also handle conversion if necessary
         try:
             units_user = sbt.units_standard.get(bar_unit)
-        except:
-            warnings.warn(f"Desired output units selected by user ({bar_unit}) are considered invalid; please use one of the units specified in the units_standard dictionary in defaults.py")
+        except Exception:
+            warnings.warn(
+                f"Desired output units selected by user ({bar_unit}) are considered invalid; please use one of the units specified in the units_standard dictionary in defaults.py"
+            )
             units_user = None
 
         # Converting
@@ -749,11 +924,11 @@ def _config_bar_dim(ax, bar_vertical, bar_projection, bar_unit):
             units_label = units_proj
             # If necessary, scaling "small" units to "large" units
             # Meters to km
-            if units_proj == "m" and ax_range > (1000*5):
+            if units_proj == "m" and ax_range > (1000 * 5):
                 ax_units = ax_range / 1000
                 units_label = "km"
             # Feet to mi
-            elif units_proj == "ft" and ax_range > (5280*5):
+            elif units_proj == "ft" and ax_range > (5280 * 5):
                 ax_units = ax_range / 5280
                 units_label = "mi"
             # Otherwise, if no scaling is necessary...
@@ -768,43 +943,58 @@ def _config_bar_dim(ax, bar_vertical, bar_projection, bar_unit):
                 # This works by finding the ratios between the two units, using meters as the base
                 ax_units = ax_range * (sbt.convert_dict[units_proj] / sbt.convert_dict[units_user])
             # Otherwise, if the units are the same
-            else: 
+            else:
                 ax_units = ax_range
-    
+
     return ax_inches, ax_units, units_label
+
 
 # This function calculates the optimal length of the entire bar in inches and the user's units
 def _config_bar_length(bar_max, bar_length, bar_major_mult, bar_major_div, ax_inches, ax_units, bar_projection):
 
     # First checking that the user is providing valid values
     if bar_length is not None and bar_max is not None:
-        warnings.warn(f"Both bar['max'] and bar['length'] are provided; bar['length'] will be ignored. Please reference the documentation to understand why both may not be set at the same time.")
+        warnings.warn(
+            "Both bar['max'] and bar['length'] are provided; bar['length'] will be ignored. Please reference the documentation to understand why both may not be set at the same time."
+        )
     elif (bar_max is not None or bar_length is not None) and bar_major_mult is not None:
-        warnings.warn(f"Either bar['max'] or bar['length'] are provided, along with bar['major_mult']; bar['major_mult'] will be ignored. Please reference the documentation to understand why both may not be set at the same time.")
+        warnings.warn(
+            "Either bar['max'] or bar['length'] are provided, along with bar['major_mult']; bar['major_mult'] will be ignored. Please reference the documentation to understand why both may not be set at the same time."
+        )
     elif bar_length is not None and bar_major_div is not None:
-        warnings.warn(f"Both bar['length'] and bar['major_div'] are provided; bar['major_div'] will be ignored, and instead an optimal value will be calculated. Please reference the documentation to understand why both may not be set at the same time.")
+        warnings.warn(
+            "Both bar['length'] and bar['major_div'] are provided; bar['major_div'] will be ignored, and instead an optimal value will be calculated. Please reference the documentation to understand why both may not be set at the same time."
+        )
     elif bar_length is not None and bar_length > ax_inches:
-        warnings.warn(f"Provided bar length ({bar_length}) is greater than the axis length ({ax_inches} inches); setting bar length to default (25% of axis length).")
+        warnings.warn(
+            f"Provided bar length ({bar_length}) is greater than the axis length ({ax_inches} inches); setting bar length to default (25% of axis length)."
+        )
         bar_length = 0.25
     elif sbt._is_custom_projection(bar_projection) and bar_length is not None:
-        warnings.warn(f"Providing a bar length is incompatible with a bar['projection'] value of ${bar_projection}, please use either bar['max'] or bar['major_mult'] instead.")
+        warnings.warn(
+            f"Providing a bar length is incompatible with a bar['projection'] value of ${bar_projection}, please use either bar['max'] or bar['major_mult'] instead."
+        )
     elif bar_major_mult is not None and bar_major_div is None:
-        warnings.warn(f"bar['major_div'] must be supplied alongside bar['major_mult']. Reverting to default behavior (bar['length'] = 0.25).")
+        warnings.warn(
+            "bar['major_div'] must be supplied alongside bar['major_mult']. Reverting to default behavior (bar['length'] = 0.25)."
+        )
         bar_length = 0.25
     elif bar_major_div is not None and bar_max is None and bar_length is None and bar_major_mult is None:
-        warnings.warn(f"bar['major_div'] must be supplied alongside either bar['max'] or bar['major_mult']. Reverting to default behavior (bar['length'] = 0.25).")
+        warnings.warn(
+            "bar['major_div'] must be supplied alongside either bar['max'] or bar['major_mult']. Reverting to default behavior (bar['length'] = 0.25)."
+        )
         bar_length = 0.25
-    
+
     # Then, seeing if we need to use the default behavior (if everything is none)
     if bar_max is None and bar_length is None and bar_major_mult is None and bar_major_div is None:
         bar_length = 0.25
-    
+
     # Deriving the length of the bar
     # First, with bar_max, if provided - it is the length of the bar in UNITS
     if bar_max is not None:
         # Only need to update the bar_length here, then
         bar_length = ax_inches * (bar_max / ax_units)
-        
+
         # If we don't have a bar_major_div, set one
         if bar_major_div is None:
             if bar_max % 3 == 0:
@@ -818,32 +1008,32 @@ def _config_bar_length(bar_max, bar_length, bar_major_mult, bar_major_div, ax_in
             bar_minor_div = 2
         else:
             bar_minor_div = 1
-    
+
     # Otherwise, if bar_length is provided - it is the length of the bar in INCHES
     elif bar_length is not None:
         # Converting, if bar length is expressed as a fraction of the axis
         if bar_length < 1:
             bar_length = ax_inches * bar_length
-        
+
         # Calculating bar_max based on this length
         bar_max = ax_units * (bar_length / ax_inches)
 
         # We will also optimize it, so that it rounds to a "nice" number
         # Scaling the max down to just the important digits
-        for units_mag in range(0,23):
-            if bar_max / (10 ** (units_mag+1)) > 1.5:
+        for units_mag in range(0, 23):
+            if bar_max / (10 ** (units_mag + 1)) > 1.5:
                 units_mag += 1
             else:
                 break
-        
+
         # Getting a list of "optimal" numbers we want to aim for
         preferred_maxes = list(sbt.preferred_divs.keys())
         # Finding the RMS/distance between each perferred max and our actual max
-        max_rms = [math.sqrt((m - (bar_max/(10**units_mag)))**2) for m in preferred_maxes]
+        max_rms = [math.sqrt((m - (bar_max / (10**units_mag))) ** 2) for m in preferred_maxes]
         # Sorting for the "best" number
         # Sorted() works on the first item in the tuple contained in the list
         # Note that we reverse m,r and r,m here, just to keep things confusing
-        sorted_breaks = [(m,r) for r,m in sorted(zip(max_rms, preferred_maxes))]
+        sorted_breaks = [(m, r) for r, m in sorted(zip(max_rms, preferred_maxes))]
 
         # Saving the values
         bar_max_best = sorted_breaks[0][0]
@@ -854,7 +1044,7 @@ def _config_bar_length(bar_max, bar_length, bar_major_mult, bar_major_div, ax_in
 
         # And finally picking out the major div from this
         bar_major_div, bar_minor_div = sbt.preferred_divs[bar_max_best]
-    
+
     # Otherwise, if BOTH bar_major_mult and bar_major_div are provided, using that
     # bar_major_mult is expressed in UNITS
     elif bar_major_div is not None and bar_major_mult is not None:
@@ -865,17 +1055,22 @@ def _config_bar_length(bar_max, bar_length, bar_major_mult, bar_major_div, ax_in
             bar_minor_div = 2
         else:
             bar_minor_div = 1
-    
+
     # Generic catch to throw a warning of any other situation
     else:
-        warnings.warn("Error in calculating bar length, please re-check your values for bar['max'], bar['length'], bar['major_mult'], and/or bar['major_div']. If error persists when values appear correct, please file an issue on GitHub with a code sample.")
+        warnings.warn(
+            "Error in calculating bar length, please re-check your values for bar['max'], bar['length'], bar['major_mult'], and/or bar['major_div']. If error persists when values appear correct, please file an issue on GitHub with a code sample."
+        )
         return None
 
-    # Another final check just to make sure our final calculations aren't too wonky     
+    # Another final check just to make sure our final calculations aren't too wonky
     if ((bar_length / ax_inches) > 0.9) or (bar_max > (ax_units * 0.9)):
-        warnings.warn(f"The auto-calculated dimensions of the bar are too large for the axis. This usually happens when the height or width of your map is ~1 to 2 miles or kilometres (depending on your selected unit). This will result in a bar close to or longer than your axis, extending beyond your frame. Consider either manually specifying a 'max' and 'major_div' value less than 2, or switching your units to feet/metres as necessary.")
-    
+        warnings.warn(
+            "The auto-calculated dimensions of the bar are too large for the axis. This usually happens when the height or width of your map is ~1 to 2 miles or kilometres (depending on your selected unit). This will result in a bar close to or longer than your axis, extending beyond your frame. Consider either manually specifying a 'max' and 'major_div' value less than 2, or switching your units to feet/metres as necessary."
+        )
+
     return bar_max, bar_length, bar_major_div, bar_minor_div
+
 
 # This function handles the creation of the segments and their labels
 # It is a doozy - needs to handle all the different inputs for minor_type and label_type
@@ -888,69 +1083,115 @@ def _config_seg(bar_max, major_width, major_div, minor_div, minor_type, label_st
     # Starting with the minor boxes, if any
     # If you don't have minor divs, you only make boxes for the major divs, and you start at the zeroeth position
     if minor_div <= 1 or minor_type == "none":
-        segments += [{"width":(major_width), "length":(major_width), "value":(d*(bar_max/major_div)), "type":"major"} for d in range(0,major_div+1)]
+        segments += [
+            {"width": (major_width), "length": (major_width), "value": (d * (bar_max / major_div)), "type": "major"}
+            for d in range(0, major_div + 1)
+        ]
     else:
         if minor_div > 1:
             # If minor_type is first, we only need to append minor boxes for the first set of major divisions
             if minor_type == "first":
                 # Minor
-                segments += [{"width":(major_width/minor_div), "length":(major_width/minor_div), "value":(d*(bar_max/major_div/minor_div)), "type":"minor"} for d in range(0,minor_div)]
+                segments += [
+                    {
+                        "width": (major_width / minor_div),
+                        "length": (major_width / minor_div),
+                        "value": (d * (bar_max / major_div / minor_div)),
+                        "type": "minor",
+                    }
+                    for d in range(0, minor_div)
+                ]
                 # The edge between minor and major needs to have the width of a major div, but the lenght if a minor one
-                segments += [{"width":(major_width), "length":(major_width/minor_div), "value":(bar_max/major_div), "type":"major"}]
+                segments += [
+                    {
+                        "width": (major_width),
+                        "length": (major_width / minor_div),
+                        "value": (bar_max / major_div),
+                        "type": "major",
+                    }
+                ]
                 # After this we need to add a spacer! Otherwise our major divisions are offset
                 # I figured out the ((minor_div-1)/2) part by trial and error, but it seems to work well enough for now
-                segments += [{"width":(major_width/minor_div*((minor_div-1)/2)), "length":(major_width/minor_div*((minor_div-1)/2)), "value":-1, "type":"spacer", "label":None}]
+                segments += [
+                    {
+                        "width": (major_width / minor_div * ((minor_div - 1) / 2)),
+                        "length": (major_width / minor_div * ((minor_div - 1) / 2)),
+                        "value": -1,
+                        "type": "spacer",
+                        "label": None,
+                    }
+                ]
                 # All the major divs (if any) after this are normal
                 if major_div > 1:
-                    segments += [{"width":(major_width),"length":(major_width), "value":(d*(bar_max/major_div)), "type":"major"} for d in range(2,major_div+1)]
+                    segments += [
+                        {
+                            "width": (major_width),
+                            "length": (major_width),
+                            "value": (d * (bar_max / major_div)),
+                            "type": "major",
+                        }
+                        for d in range(2, major_div + 1)
+                    ]
             # If minor_type is all, we append minor boxes for every major division, and no major boxes at all
             else:
                 # Here, we have to do another correction for the minor divs that fall on what would be a major division
-                segments += [{"width":(major_width/minor_div), "length":(major_width/minor_div), "value":(d*(bar_max/(major_div*minor_div))), "type":"major"} 
-                                if ((d*(bar_max/(major_div*minor_div))) % (bar_max/major_div) == 0) else 
-                            {"width":(major_width/minor_div), "length":(major_width/minor_div), "value":(d*(bar_max/(major_div*minor_div))), "type":"minor"} 
-                                for d in range(0,(minor_div*major_div)+1)]
-        
+                segments += [
+                    {
+                        "width": (major_width / minor_div),
+                        "length": (major_width / minor_div),
+                        "value": (d * (bar_max / (major_div * minor_div))),
+                        "type": "major",
+                    }
+                    if ((d * (bar_max / (major_div * minor_div))) % (bar_max / major_div) == 0)
+                    else {
+                        "width": (major_width / minor_div),
+                        "length": (major_width / minor_div),
+                        "value": (d * (bar_max / (major_div * minor_div))),
+                        "type": "minor",
+                    }
+                    for d in range(0, (minor_div * major_div) + 1)
+                ]
+
     # For all segments, we make sure that the first and last types are set to major
     segments[0]["type"] = "major"
     segments[-1]["type"] = "major"
 
     # Expanding all the widths
     for s in segments:
-        s["width"] = s["width"]*72
-        s["length"] = s["length"]*72
+        s["width"] = s["width"] * 72
+        s["length"] = s["length"] * 72
 
     ## LABELS ##
     # If we only have major labels, we only need to add labels to the major segments
-    if label_style=="major":
+    if label_style == "major":
         for s in segments:
             if s["type"] == "major":
                 s["label"] = s["value"]
             else:
                 s["label"] = None
     # If we only have the first and last labels
-    elif label_style=="first_last":
-        for i,s in enumerate(segments):
-            if i == 0 or i == len(segments)-1:
+    elif label_style == "first_last":
+        for i, s in enumerate(segments):
+            if i == 0 or i == len(segments) - 1:
                 s["label"] = s["value"]
             else:
                 s["label"] = None
     # If we only have the last label
-    elif label_style=="last_only":
-        for i,s in enumerate(segments):
-            if i == len(segments)-1:
+    elif label_style == "last_only":
+        for i, s in enumerate(segments):
+            if i == len(segments) - 1:
                 s["label"] = s["value"]
             else:
                 s["label"] = None
         # This is a custom override when specific conditions are met
-        if major_div==1 and (minor_div==1 or minor_div==0):
+        if major_div == 1 and (minor_div == 1 or minor_div == 0):
             # We only need to keep the last segment
             segments[0] = segments[1]
             segments = segments[:1]
     # If we only have labels on the first minor segment, plus all the major segments
-    elif label_style=="minor_first":
+    elif label_style == "minor_first":
         apply_minor = True
-        for i,s in enumerate(segments):
+        for s in segments:
             if s["type"] == "major":
                 s["label"] = s["value"]
             elif s["type"] == "minor" and apply_minor == True:
@@ -959,7 +1200,7 @@ def _config_seg(bar_max, major_width, major_div, minor_div, minor_type, label_st
             else:
                 s["label"] = None
     # If we have labels on all the minor segments, plus all the major segments
-    elif label_style=="minor_all":
+    elif label_style == "minor_all":
         for s in segments:
             if s["type"] != "spacer":
                 s["label"] = s["value"]
@@ -970,9 +1211,13 @@ def _config_seg(bar_max, major_width, major_div, minor_div, minor_type, label_st
     if labels is not None:
         num_labels = len([s for s in segments if s["label"] is not None])
         if num_labels < len(labels):
-            warnings.warn(f"More labels were provided ({len(labels)}) than needed. Only the first {num_labels} will be used.")
+            warnings.warn(
+                f"More labels were provided ({len(labels)}) than needed. Only the first {num_labels} will be used."
+            )
         elif num_labels > len(labels):
-            warnings.warn(f"Fewer labels were provided ({len(labels)}) than needed ({num_labels}). The last {num_labels-len(labels)} will be set to None.")
+            warnings.warn(
+                f"Fewer labels were provided ({len(labels)}) than needed ({num_labels}). The last {num_labels - len(labels)} will be set to None."
+            )
         labels = _expand_list(labels, num_labels, "nfill")
         # Keeping track of how many labels we have applied
         # So we can map the labels list to the list of segments with labels
@@ -996,6 +1241,7 @@ def _config_seg(bar_max, major_width, major_div, minor_div, minor_type, label_st
 
     # Returning everything at the end
     return segments
+
 
 # A small function for expanding a list a potentially uneven number of times
 # Ex. ['black','white'] -> ['black','white','black','white''black']
@@ -1026,6 +1272,7 @@ def _expand_list(seq: list, length: int, how="cycle", convert=True):
     # Returning the longer list
     return seq_expanded
 
+
 # A function to convert font sizes that are passed as a string to points
 def _convert_font_size(font_size):
     if type(font_size) != str:
@@ -1046,8 +1293,11 @@ def _convert_font_size(font_size):
             return size_points
         # If the string is not in the mapping, return the default size, and raise a warnings
         else:
-            warnings.warn(f"The string {font_size} is not a valid font size. Using the default font size of {default_font_size} points.")
+            warnings.warn(
+                f"The string {font_size} is not a valid font size. Using the default font size of {default_font_size} points."
+            )
             return default_font_size
+
 
 # A function to format a numeric string as we desire
 def _format_numeric(val, fmt, integer_override=True):
@@ -1061,6 +1311,7 @@ def _format_numeric(val, fmt, integer_override=True):
         else:
             return f"{val:{fmt}}"
 
+
 # A small function for creating a temporary figure based on a provided axis
 def _temp_figure(ax, axis=False, visible=False, dpi=None):
     # Getting the figure of the provided axis
@@ -1073,7 +1324,7 @@ def _temp_figure(ax, axis=False, visible=False, dpi=None):
     # Converting to inches and rounding up
     ax_dim = math.ceil(max(ax_bbox.height, ax_bbox.width) / fig.dpi)
     # Creating a new temporary figure
-    fig_temp, ax_temp = matplotlib.pyplot.subplots(1,1, figsize=(ax_dim*1.5, ax_dim*1.5), dpi=dpi)
+    fig_temp, ax_temp = matplotlib.pyplot.subplots(1, 1, figsize=(ax_dim * 1.5, ax_dim * 1.5), dpi=dpi)
     # Turning off the x and y labels if desired
     if axis == False:
         ax_temp.axis("off")
@@ -1084,24 +1335,40 @@ def _temp_figure(ax, axis=False, visible=False, dpi=None):
     # Returning
     return fig_temp, ax_temp
 
+
 # A function to make a drawing area with a rectangle within it
 # This is used pretty frequently when making spacers and major boxes
 def _make_boxes(width, height, facecolor, edgecolor, linewidth):
     # First, a drawing area to store the rectangle, and a rectangle to color it
     area = matplotlib.offsetbox.DrawingArea(width=width, height=height, clip=False)
-    rect = matplotlib.patches.Rectangle((0,0), width=width, height=height, facecolor=facecolor, edgecolor=edgecolor, linewidth=linewidth)
+    rect = matplotlib.patches.Rectangle(
+        (0, 0), width=width, height=height, facecolor=facecolor, edgecolor=edgecolor, linewidth=linewidth
+    )
     # Placing the rect in the drawing area
     area.add_artist(rect)
     # Returning the final drawing area
     return area
 
+
 # A function to make a drawing area with all of the ticks involved in it: major, minor, and the base tick that constitutes the bar
 # Unlike _make_boxes, we don't call this within the context of a for loop - it will go ahead and return a list
-def _make_ticks(fig, segments, tick_loc, bar_max, bar_length, major_width, major_height, minor_height, bar_facecolors, bar_edgecolors, edgewidth):
+def _make_ticks(
+    fig,
+    segments,
+    tick_loc,
+    bar_max,
+    bar_length,
+    major_width,
+    major_height,
+    minor_height,
+    bar_facecolors,
+    bar_edgecolors,
+    edgewidth,
+):
     # Converting everything back to inches
-    major_width = major_width/72
-    major_height = major_height/72
-    minor_height = minor_height/72
+    major_width = major_width / 72
+    major_height = major_height / 72
+    minor_height = minor_height / 72
     # Filtering out any spacers in our segment
     segments = [s for s in segments if s["type"] != "spacer"]
     # Creating a ATB to scale everything in inches
@@ -1109,14 +1376,14 @@ def _make_ticks(fig, segments, tick_loc, bar_max, bar_length, major_width, major
     # Establishing where each vertical tick should span
     # Each of these will be relative to x=0, which is where the horizontal line will be drawn
     if tick_loc == "below":
-        y_major = (-major_height,0)
-        y_minor = (-(minor_height),0)
+        y_major = (-major_height, 0)
+        y_minor = (-(minor_height), 0)
     elif tick_loc == "middle":
-        y_major = (-(major_height/2), (major_height/2))
-        y_minor = (-(minor_height/2), (minor_height/2))
+        y_major = (-(major_height / 2), (major_height / 2))
+        y_minor = (-(minor_height / 2), (minor_height / 2))
     else:
-        y_major = (0,major_height)
-        y_minor = (0,minor_height)
+        y_major = (0, major_height)
+        y_minor = (0, minor_height)
 
     # Now iterating through each segment and making the ticks
     # Note we split this in two: first doing the horizontal, then the vertical ticks
@@ -1125,31 +1392,58 @@ def _make_ticks(fig, segments, tick_loc, bar_max, bar_length, major_width, major
 
     # This will help us keep track of the width of the bars
     x_pos = 0
-    for s,f in zip(segments[1:], bar_facecolors):
-        width = s["value"]/bar_max*bar_length
-        bar_ticks.add_artist((matplotlib.lines.Line2D([x_pos,width],[0,0], color=f, linewidth=edgewidth, solid_capstyle="butt")))
+    for s, f in zip(segments[1:], bar_facecolors):
+        width = s["value"] / bar_max * bar_length
+        bar_ticks.add_artist(
+            (matplotlib.lines.Line2D([x_pos, width], [0, 0], color=f, linewidth=edgewidth, solid_capstyle="butt"))
+        )
         # Updating the x position for the next tick
         x_pos = width
-    
+
     # Resetting the x_pos for the second iteration
     x_pos = 0
-    for s,e in zip(segments, bar_edgecolors):
-        x_pos = s["value"]/bar_max*bar_length
+    for s, e in zip(segments, bar_edgecolors):
+        x_pos = s["value"] / bar_max * bar_length
         if s["type"] == "major":
-            bar_ticks.add_artist(matplotlib.lines.Line2D([x_pos,x_pos],y_major, color=e, linewidth=edgewidth, solid_capstyle="projecting"))
+            bar_ticks.add_artist(
+                matplotlib.lines.Line2D(
+                    [x_pos, x_pos], y_major, color=e, linewidth=edgewidth, solid_capstyle="projecting"
+                )
+            )
         elif s["type"] == "minor":
-            bar_ticks.add_artist(matplotlib.lines.Line2D([x_pos,x_pos],y_minor, color=e, linewidth=edgewidth, solid_capstyle="projecting"))
+            bar_ticks.add_artist(
+                matplotlib.lines.Line2D(
+                    [x_pos, x_pos], y_minor, color=e, linewidth=edgewidth, solid_capstyle="projecting"
+                )
+            )
         else:
             pass
 
     # Returning the ATB of ticks
     return bar_ticks
 
+
 # A function, similar to above, but for adding text as well
 # This is used pretty frequently when making spacers and major boxes
-def _make_text(width, height, facecolor, edgecolor, linewidth, 
-               text_label, text_x, text_y, text_va, text_ha, text_color, text_fontsize, 
-               text_rotation=0, text_mode="anchor", stroke_width=0, stroke_color="none", **kwargs):
+def _make_text(
+    width,
+    height,
+    facecolor,
+    edgecolor,
+    linewidth,
+    text_label,
+    text_x,
+    text_y,
+    text_va,
+    text_ha,
+    text_color,
+    text_fontsize,
+    text_rotation=0,
+    text_mode="anchor",
+    stroke_width=0,
+    stroke_color="none",
+    **kwargs,
+):
     # First, creating a path effect for the stroke, if needed
     if stroke_width > 0:
         text_stroke = [matplotlib.patheffects.withStroke(linewidth=stroke_width, foreground=stroke_color)]
@@ -1157,19 +1451,31 @@ def _make_text(width, height, facecolor, edgecolor, linewidth,
         text_stroke = []
     # Then, calculating the height (if one wasn't provided)
     if height is None:
-        height = text_fontsize + stroke_width*2
-        if text_y is None and text_va=="center_baseline":
-            text_y = height/2
+        height = text_fontsize + stroke_width * 2
+        if text_y is None and text_va == "center_baseline":
+            text_y = height / 2
     # Then, the drawing area
     area = _make_boxes(width, height, facecolor, edgecolor, linewidth)
     # Checking that the text is not None
     if text_label is not None:
         # Placing the text in the drawing area
-        text = matplotlib.text.Text(x=text_x, y=text_y, text=text_label, va=text_va, ha=text_ha, color=text_color, fontsize=text_fontsize, 
-                                    rotation=text_rotation, rotation_mode=text_mode, path_effects=text_stroke, **kwargs)
+        text = matplotlib.text.Text(
+            x=text_x,
+            y=text_y,
+            text=text_label,
+            va=text_va,
+            ha=text_ha,
+            color=text_color,
+            fontsize=text_fontsize,
+            rotation=text_rotation,
+            rotation_mode=text_mode,
+            path_effects=text_stroke,
+            **kwargs,
+        )
         area.add_artist(text)
     # Returning the final drawing area with text
     return area
+
 
 # During testing, noticed some issues with odd/prime numbers of divs causing misalignment of the bars by ~1 pixel
 # So this is intended to check for alignment
@@ -1189,8 +1495,8 @@ def _align_dual(ax, artist, bar_vertical, reverse):
     midpoint = arr_temp.shape[dim] // 2
     dim_top = int(midpoint + 15)
     dim_bot = int(midpoint - 15)
-    
-    # Now, for each row at the specified height (or each column at the specified width for vertical artists), 
+
+    # Now, for each row at the specified height (or each column at the specified width for vertical artists),
     # find the first non-transparent pixel
     if bar_vertical == True:
         slice_top = arr_temp[:, dim_top, :].copy()
@@ -1205,11 +1511,11 @@ def _align_dual(ax, artist, bar_vertical, reverse):
     # Now iterating through each slice to find the index of the first non-transparent pixel
     xtop = -1
     xbot = -1
-    for it,pt in enumerate(slice_top):
+    for it, pt in enumerate(slice_top):
         if pt[3] > 20:
             xtop = it
             break
-    for ib,pb in enumerate(slice_bot):
+    for ib, pb in enumerate(slice_bot):
         if pb[3] > 20:
             xbot = ib
             break
@@ -1221,7 +1527,7 @@ def _align_dual(ax, artist, bar_vertical, reverse):
     # Which is the number of blank rows/columns we need to add to align
     else:
         diff = xtop - xbot
-    
+
     # Now, adding a row/column of blank pixels to create the alignment, as needed
     # Getting the child artist we need
     if diff < 0:
@@ -1230,10 +1536,10 @@ def _align_dual(ax, artist, bar_vertical, reverse):
         child = artist.get_child().get_children()[0]
     # Creating the dimension of blank row/columns
     if bar_vertical == True:
-        to_append = numpy.array([[[255,0,0,0]]*child.get_data().shape[1]]*abs(diff))
+        to_append = numpy.array([[[255, 0, 0, 0]] * child.get_data().shape[1]] * abs(diff))
         axis_append = 0
     else:
-        to_append = numpy.array([[[255,0,0,0]]*abs(diff)]*child.get_data().shape[0])
+        to_append = numpy.array([[[255, 0, 0, 0]] * abs(diff)] * child.get_data().shape[0])
         axis_append = 1
     # Appending the blank row/column to the child artist
     if reverse == True:
@@ -1242,6 +1548,7 @@ def _align_dual(ax, artist, bar_vertical, reverse):
         child.set_data(numpy.concatenate((to_append, child.get_data()), axis=axis_append))
     # Returning the new 2-bar artist
     return artist
+
 
 # A function that handles invisibly rendering an artist and returning its image
 def _render_as_image(fig, ax, artist, rotation, add=True, remove=True, close=True):

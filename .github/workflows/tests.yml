@@ -1,0 +1,53 @@
+name: Tests
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+  # Lets publish.yml run these before a release
+  workflow_call:
+permissions:
+  contents: read
+jobs:
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv run --only-group lint ruff check --output-format github
+      # This runs even if the check above fails, so that every problem is shown at once
+      - run: uv run --only-group lint ruff format --check --diff
+        if: ${{ !cancelled() }}
+  test:
+    name: Python ${{ matrix.python }}, ${{ matrix.packages }} packages, ${{ matrix.os }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      # One version failing shouldn't hide whether the others do
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest]
+        python: ["3.11", "3.12", "3.13", "3.14"]
+        packages: [newest]
+        include:
+          - {os: windows-latest, python: "3.13", packages: newest}
+          # The minimum versions in pyproject.toml, to check that they still work
+          - {os: ubuntu-latest, python: "3.11", packages: oldest}
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv venv --python ${{ matrix.python }}
+      # Not `uv run`, as that also has to satisfy the dev group, which needs newer packages than the minimum
+      - run: uv pip install --resolution ${{ matrix.packages == 'oldest' && 'lowest-direct' || 'highest' }} --group test -e .
+      - run: uv run --no-sync pytest
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: images-${{ matrix.os }}-${{ matrix.python }}-${{ matrix.packages }}
+          path: tests/output/
+          if-no-files-found: ignore
+  docs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uvx zensical build --clean --strict

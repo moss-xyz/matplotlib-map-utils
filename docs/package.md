@@ -64,6 +64,14 @@ Three more projects assisted with the creation of this package:
 
 		- *If you were already using `format_int=False`, or a named size for `prop`, your maps may look slightly different, as these settings now take effect.*
 
+	- `v4.2.0` (*in development*):
+
+		- **Python**: the minimum supported version is now 3.11, as 3.10 reached its end of life in October 2026. Anyone still using Python 3.10 will continue to get `v4.1.4` when installing the package.
+
+		- **Inset Map**: the lines drawn by `indicate_detail()` and `DetailIndicator` no longer cut through the inset map or its extent ([#31](https://github.com/moss-xyz/matplotlib-map-utils/issues/31), thanks to [@SyedAman10](https://github.com/SyedAman10)!). *The lines may connect different corners than before on your existing maps, and are not drawn at all if one box is inside of the other.*
+
+		- **Utils**: passing `to_return=None` to the filters in `USA` no longer crashes.
+
 #### Future Roadmap
 
 With the release of `v3.x`, this project has achieved full coverage of the "main" map elements I think are necessary.

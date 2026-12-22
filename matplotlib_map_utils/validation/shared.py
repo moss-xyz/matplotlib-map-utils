@@ -4,10 +4,11 @@
 ############################################################
 
 import warnings
+from typing import Annotated, Any, Literal
+
+import matplotlib.rcsetup
 import numpy
 import pyproj
-import matplotlib.rcsetup
-from typing import Annotated, Any, Literal
 from pydantic import BeforeValidator
 
 ### SHARED LITERAL ALIASES ###
@@ -17,8 +18,17 @@ from pydantic import BeforeValidator
 # between the two representations.
 
 # Shared across components
-Location = Literal["upper right", "upper left", "lower left", "lower right",
-                   "center left", "center right", "lower center", "upper center", "center"]
+Location = Literal[
+    "upper right",
+    "upper left",
+    "lower left",
+    "lower right",
+    "center left",
+    "center right",
+    "lower center",
+    "upper center",
+    "center",
+]
 FontFamily = Literal["serif", "sans-serif", "cursive", "fantasy", "monospace"]
 FontStyle = Literal["normal", "italic", "oblique"]
 FontWeight = Literal["normal", "bold", "heavy", "light", "ultrabold", "ultralight"]
@@ -45,13 +55,16 @@ RotationReference = Literal["axis", "data", "center"]
 ExtentReturn = Literal["shape", "patch", "fig", "ax"]
 DetailReturn = Literal["connectors", "lines"]
 
+
 def _validate_color(v):
     if v is None:
         return v
     matplotlib.rcsetup.validate_color(v)
     return v
 
+
 MatplotlibColor = Annotated[Any, BeforeValidator(_validate_color)]
+
 
 def _validate_2d_array(v):
     if isinstance(v, (list, tuple)):
@@ -62,7 +75,9 @@ def _validate_2d_array(v):
         raise ValueError("must be a 2D numpy array")
     return v
 
+
 Numpy2DArray = Annotated[numpy.ndarray, BeforeValidator(_validate_2d_array)]
+
 
 def _validate_fontsize(v):
     if v is None:
@@ -70,7 +85,9 @@ def _validate_fontsize(v):
     matplotlib.rcsetup.validate_fontsize(v)
     return v
 
+
 MatplotlibFontsize = Annotated[Any, BeforeValidator(_validate_fontsize)]
+
 
 def _validate_crs_input(v):
     if v is None:
@@ -79,36 +96,54 @@ def _validate_crs_input(v):
         return v
     try:
         return pyproj.CRS.from_user_input(v)
-    except Exception:
-        raise ValueError(f"Invalid CRS supplied ({v}), please provide a valid CRS input that PyProj can use instead")
+    except Exception as err:
+        raise ValueError(
+            f"Invalid CRS supplied ({v}), please provide a valid CRS input that PyProj can use instead"
+        ) from err
+
 
 CRSInput = Annotated[Any, BeforeValidator(_validate_crs_input)]
+
 
 def _get_size_key(size: Any) -> str:
     """Convert a size string (e.g. 'medium', 'x-small') to its canonical short key."""
     size_map = {
-        "xs": "xs", "xsmall": "xs", "x-small": "xs",
-        "sm": "sm", "small": "sm",
-        "md": "md", "medium": "md",
-        "lg": "lg", "large": "lg",
-        "xl": "xl", "xlarge": "xl", "x-large": "xl"
+        "xs": "xs",
+        "xsmall": "xs",
+        "x-small": "xs",
+        "sm": "sm",
+        "small": "sm",
+        "md": "md",
+        "medium": "md",
+        "lg": "lg",
+        "large": "lg",
+        "xl": "xl",
+        "xlarge": "xl",
+        "x-large": "xl",
     }
     # size is the first argument of most objects, so this also catches another setting being passed in its place
     # (such as NorthArrow("lower left"))
     if not isinstance(size, str) or size.lower() not in size_map:
-        raise ValueError(f"Invalid size supplied ({size!r}), try one of ['xsmall', 'small', 'medium', 'large', 'xlarge']")
+        raise ValueError(
+            f"Invalid size supplied ({size!r}), try one of ['xsmall', 'small', 'medium', 'large', 'xlarge']"
+        )
     return size_map[size.lower()]
+
 
 def _replace_false(**components) -> list:
     """Replace any component set to False with None (which uses the defaults), for components that can't be turned off."""
     for name, val in components.items():
         if val is False:
-            warnings.warn(f"{name} can't be turned off, so a value of False will be ignored, and the default values will be used instead.")
+            warnings.warn(
+                f"{name} can't be turned off, so a value of False will be ignored, and the default values will be used instead."
+            )
     return [None if val is False else val for val in components.values()]
+
 
 def _del_keys(d: dict, to_remove: list) -> dict:
     """Return a copy of dict *d* with the specified keys removed."""
     return {key: val for key, val in d.items() if key not in to_remove}
+
 
 def _aob_kwargs(aob: dict) -> dict:
     """Return the settings in *aob* that are passed directly to an AnchoredOffsetbox."""

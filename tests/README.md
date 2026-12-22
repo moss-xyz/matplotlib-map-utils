@@ -34,6 +34,14 @@ git diff --stat tests/baseline
 
 **Tolerance:** the images are identical (a difference of 0) on Windows and Linux with matplotlib 3.11.2. The smallest deliberate change tried, removing the shadow from an extra-small arrow, had a difference of 1.0. The tolerance of 0.5 sits between the two.
 
+## Checks on GitHub
+
+`.github/workflows/tests.yml` runs these on every pull request, every push to `main`, and before a release is published:
+
+- `ruff check` and `ruff format --check`. To fix most problems yourself, run `ruff check --fix` and then `ruff format`. The version of Ruff is pinned in `pyproject.toml`.
+- The tests, on every supported version of Python, on Windows, and with the oldest supported version of each dependency (where the image tests are skipped, as above). If an image test fails, the new images can be downloaded from the bottom of the run's summary page.
+- A build of the documentation.
+
 ## Known bugs
 
 Tests marked `xfail` describe the *correct* behaviour for a bug that hasn't been fixed yet. They are strict: once the bug is fixed the test will fail until the marker is removed, so the fix can't go unnoticed.
