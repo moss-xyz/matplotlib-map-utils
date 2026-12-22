@@ -778,48 +778,8 @@ def indicate_detail(pax: matplotlib.axes.Axes,
     # Getting the inset axis points and transforming them to the parent axis CRS
     corners_inset = _inset_corners_to_parent(pax, iax)
 
-    # Getting the center of both the extent and the inset, which we will then use to decide WHICH lines to draw
-    center_extent_x = sum([p[0] for p in corners_extent]) / len(corners_extent)
-    center_extent_y = sum([p[1] for p in corners_extent]) / len(corners_extent)
-    center_inset_x = sum([p[0] for p in corners_inset]) / len(corners_inset)
-    center_inset_y = sum([p[1] for p in corners_inset]) / len(corners_inset)
-
-    ## CONNECTION ##
-    # This part is quite tricky, and involves connecting the inset map to its extent indicator
-    # To do so, we make an educated guess about which corners we need to connect, 
-    # based on the relative position of each object
-    
-    # If our extent is horizontally centered with our inset, connect just the left or right edges
-    if (abs(center_extent_y - center_inset_y) / abs(center_inset_y)) <= 0.30:
-        if center_extent_x > center_inset_x:
-            # extent lefts + inset rights
-            connections = [[corners_extent[0], corners_inset[3]], [corners_extent[1], corners_inset[2]]]
-        else:
-            # extent rights + inset lefts
-            connections = [[corners_extent[3], corners_inset[0]], [corners_extent[2], corners_inset[1]]]
-    
-    # If instead our extent is vertically centered, connect just the top or bottom edges
-    elif (abs(center_extent_x - center_inset_x) / abs(center_inset_x)) <= 0.30:
-        if center_extent_y > center_inset_y:
-            # extent bottoms + inset tops
-            connections = [[corners_extent[0], corners_inset[1]], [corners_extent[3], corners_inset[2]]]
-        else:
-            # extent tops + inset bottoms
-            connections = [[corners_extent[1], corners_inset[0]], [corners_extent[2], corners_inset[3]]]
-    
-    # The most common cases will be when the inset is in a corner...
-    elif center_extent_x > center_inset_x and center_extent_y > center_inset_y:
-        # top-left and bottom-right corners for each
-        connections = [[corners_extent[1], corners_inset[1]], [corners_extent[3], corners_inset[3]]]
-    elif center_extent_x <= center_inset_x and center_extent_y > center_inset_y:
-        # top-right and bottom-left corners for each
-        connections = [[corners_extent[2], corners_inset[2]], [corners_extent[0], corners_inset[0]]]
-    elif center_extent_x > center_inset_x and center_extent_y <= center_inset_y:
-        # bottom-left and top-right corners for each
-        connections = [[corners_extent[0], corners_inset[0]], [corners_extent[2], corners_inset[2]]]
-    elif center_extent_x <= center_inset_x and center_extent_y <= center_inset_y:
-        # top-right and bottom-left corners for each
-        connections = [[corners_extent[2], corners_inset[2]], [corners_extent[0], corners_inset[0]]]
+    # Deciding which corners to connect to each other
+    connections = _connect_corners(corners_extent, corners_inset)
 
     ## PLOTTING ##
     if plot == True:
@@ -884,6 +844,38 @@ def inset_usa(ax, alaska=True, hawaii=True, dc=True, puerto_rico=True, imsize=No
     # Finally, returning everything
     return to_return
 
+
+# This decides which corners of the extent and the inset should be connected by indicate_detail,
+# so that the lines never cut through either box
+# Returns a list of [extent corner, inset corner] pairs
+def _connect_corners(corners_extent, corners_inset):
+    extent = [tuple(c) for c in corners_extent]
+    inset = [tuple(c) for c in corners_inset]
+
+    # If the boxes are next to each other (axis 0) or above each other (axis 1), connect the edges that face each other
+    for axis, other in [(0, 1), (1, 0)]:
+        by_axis = [sorted(box, key=lambda c: c[axis]) for box in (extent, inset)]
+        by_other = [sorted(c[other] for c in box) for box in (extent, inset)]
+        lines_up = by_other[0][0] <= by_other[1][-1] and by_other[1][0] <= by_other[0][-1]
+        if lines_up and by_axis[0][0][axis] > by_axis[1][-1][axis]:
+            facing = by_axis[0][:2], by_axis[1][-2:]
+        elif lines_up and by_axis[0][-1][axis] < by_axis[1][0][axis]:
+            facing = by_axis[0][-2:], by_axis[1][:2]
+        else:
+            continue
+        return [list(pair) for pair in zip(*(sorted(edge, key=lambda c: c[other]) for edge in facing))]
+
+    # Otherwise they are diagonal: draw the convex hull around both boxes,
+    # and use the two edges of it that go from one box to the other
+    hull = list(shapely.MultiPoint(extent + inset).convex_hull.exterior.coords)
+    connections = []
+    for start, end in zip(hull, hull[1:]):
+        if (start in extent) != (end in extent):
+            connections.append([start, end] if start in extent else [end, start])
+
+    # If the boxes overlap there can be more than two, or none (if one is inside of the other)
+    # There is no good way to connect those, so no lines are drawn
+    return connections if len(connections) == 2 else []
 
 # This retrieves the position of the inset axes (iax)
 # in the coordinates of its parent axis 
