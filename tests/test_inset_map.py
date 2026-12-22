@@ -68,10 +68,27 @@ def test_class_matches_function(new_map):
     from_class = InsetMap(location="upper left", imsize=(1, 2), pad=0.3, to_plot=[]).create(ax)
     assert inches(fig, ax, from_class) == pytest.approx(inches(fig, ax, from_function))
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason="known bug: InsetMap.create() fails unless to_plot is provided")
-def test_class_without_to_plot(new_map):
+@pytest.mark.parametrize("kwargs", [{}, {"to_plot": None}, {"to_plot": []}])
+def test_class_without_to_plot(new_map, kwargs):
+    fig, ax = new_map(**SQUARE)
+    iax = InsetMap(imsize=1, **kwargs).create(ax)
+    assert inches(fig, ax, iax)[2:] == pytest.approx([1, 1])
+    assert len(iax.lines) == 0
+
+def test_class_with_plot_data_then_reset(new_map):
+    class PlotData:
+        def plot(self, ax, **kwargs):
+            ax.plot([0, 1], [0, 1], **kwargs)
+
     _, ax = new_map(**SQUARE)
-    InsetMap(imsize=1).create(ax)
+    inset = InsetMap(imsize=1, to_plot=[{"data": PlotData(), "kwargs": {"color": "red"}}])
+    iax = inset.create(ax)
+    assert len(iax.lines) == 1
+    assert iax.lines[0].get_color() == "red"
+
+    inset.to_plot = None
+    empty = inset.create(ax)
+    assert len(empty.lines) == 0
 
 # see https://github.com/moss-xyz/matplotlib-map-utils/issues/24
 @pytest.mark.parametrize("shown", ["alaska", "hawaii", "dc", "puerto_rico"])

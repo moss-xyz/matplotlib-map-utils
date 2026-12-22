@@ -184,7 +184,7 @@ class InsetMap(matplotlib.artist.Artist):
                         **self._kwargs, **kwargs)
         
         # If data is passed to to_plot, then we plot that on the newly created axis as well
-        for d in self._to_plot:
+        for d in self._to_plot or []:
             if d is not None:
                 if "kwargs" in d.keys():
                     d["data"].plot(ax=iax, **d["kwargs"])
