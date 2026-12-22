@@ -159,8 +159,7 @@ def test_detail_lines_avoid_the_boxes(new_map, center, zoom):
 # see https://github.com/moss-xyz/matplotlib-map-utils/issues/39
 @pytest.mark.parametrize("options", [
     {},
-    {"linecolor": "red", "linewidth": 3}, # the connectors have to follow these...
-    {"linecolor": "red", "linewidth": 3, "connector_color": "blue", "connector_width": 1}, # ...unless they have their own
+    {"linecolor": "red", "linewidth": 3},
 ])
 def test_detail_indicator_class_matches_function(new_map, pixels, options):
     fig_func, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
@@ -169,12 +168,12 @@ def test_detail_indicator_class_matches_function(new_map, pixels, options):
     DetailIndicator(**options).create(ax, iax, 3857, 3857)
     assert numpy.array_equal(pixels(fig_func), pixels(fig_class))
 
+# This is on purpose: the indicator looks best when all of its lines match, so they can't be styled separately
 @pytest.mark.parametrize("options, color, width", [
     ({}, "black", 1),
     ({"linecolor": "red", "linewidth": 3}, "red", 3),
-    ({"linecolor": "red", "linewidth": 3, "connector_color": "blue", "connector_width": 0}, "blue", 0),
 ])
-def test_connectors_match_the_box_by_default(new_map, options, color, width):
+def test_connectors_match_the_box(new_map, options, color, width):
     _, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
     indicate_detail(ax, iax, 3857, 3857, **options)
     assert [(line.get_color(), line.get_linewidth()) for line in ax.lines] == [(color, width)] * 2

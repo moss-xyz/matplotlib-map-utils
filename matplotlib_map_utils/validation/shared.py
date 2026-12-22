@@ -3,6 +3,7 @@
 # for the purposes of the validation
 ############################################################
 
+import warnings
 import numpy
 import pyproj
 import matplotlib.rcsetup
@@ -85,8 +86,6 @@ CRSInput = Annotated[Any, BeforeValidator(_validate_crs_input)]
 
 def _get_size_key(size: Any) -> str:
     """Convert a size string (e.g. 'medium', 'x-small') to its canonical short key."""
-    if not isinstance(size, str):
-        return "md"
     size_map = {
         "xs": "xs", "xsmall": "xs", "x-small": "xs",
         "sm": "sm", "small": "sm",
@@ -94,7 +93,18 @@ def _get_size_key(size: Any) -> str:
         "lg": "lg", "large": "lg",
         "xl": "xl", "xlarge": "xl", "x-large": "xl"
     }
-    return size_map.get(size.lower(), "md")
+    # size is the first argument of most objects, so this also catches another setting being passed in its place
+    # (such as NorthArrow("lower left"))
+    if not isinstance(size, str) or size.lower() not in size_map:
+        raise ValueError(f"Invalid size supplied ({size!r}), try one of ['xsmall', 'small', 'medium', 'large', 'xlarge']")
+    return size_map[size.lower()]
+
+def _replace_false(**components) -> list:
+    """Replace any component set to False with None (which uses the defaults), for components that can't be turned off."""
+    for name, val in components.items():
+        if val is False:
+            warnings.warn(f"{name} can't be turned off, so a value of False will be ignored, and the default values will be used instead.")
+    return [None if val is False else val for val in components.values()]
 
 def _del_keys(d: dict, to_remove: list) -> dict:
     """Return a copy of dict *d* with the specified keys removed."""

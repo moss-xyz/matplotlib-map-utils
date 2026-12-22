@@ -334,7 +334,7 @@ There are three primary settings that must be supplied each time a scale bar is 
 	![comparison of different zorder values for the scale bar](assets/scale_bars/zorder.png)
 
 ### Visible Components
-There are three "visible" components to the scale bar. Each of these is separately customisable, but **unlike** the NorthArrow object, they **cannot** can be turned off entirely by passing a value of `False` to the function or during object, as each component is necessary for a `ScaleBar` (passing `None` still uses default values).
+There are three "visible" components to the scale bar. Each of these is separately customisable, but **unlike** the NorthArrow object, they **cannot** be turned off entirely by passing a value of `False` to the function or object creation, as each component is necessary for a `ScaleBar`: doing so will raise a warning, and use the default values (the same as passing `None`).
 
 #### Bar
 `bar` is the most important component, and has the most customisation options. 
@@ -454,7 +454,7 @@ Some additional options are also available based on the the selected `style` of 
 | Attribute | Description | Accepts |
 | :--- | :--- | :--- |
 | `labels` | An override for the label text. Works in tandem with `style` - the number of labels provided should match the number expected based on the `style`. A value of `None` or `True` will auto-generate labels based on the `format` and `format_int` arguments. A `False` value will hide auto-generated labels. | An array of strings, `True`/`False`, or `None` |
-| `format` | A format string that can be passed to format the auto-generated labels, if `labels` is `None`. Note: do *not* pass the leading semicolon (i.e. if you want to format with three decimal points, just pass `.3f`). | Valid format string; default is `.0f` |
+| `format` | A format string that can be passed to format the auto-generated labels, if `labels` is `None`. Note: do *not* pass the leading semicolon (i.e. if you want to format with three decimal points, just pass `.3f`). | Valid format string; default is `.2f`, though whole numbers are shortened (`50` instead of `50.00`) unless `format_int` is `False` |
 | `format_int` | If `True` (default), will format "round" floats as integers, by removing their trailing decimals. If `False`, will apply the `format` string to them. | `True` or `False` |
 | `style` | Controls *which* labels are placed, based on major/minor divisions. <ul><li>If `major`, labels will be placed on each major division, regardless of if minor divisions exist (# labels = `major_div` + 1).</li> <li>If `first_last`, labels will be placed on the first (0) and last major division (# labels = 2).</li> <li>If `last_only`, labels will be placed exclusively on the last major division (# labels = 1).</li> <li>If `minor_all`, labels will be placed on each major *and* minor division, for each minor division that exists (# labels = `major_div * minor_div + 1`).</li> <li>If `minor_first`, labels will be placed on each major division, and the first (and *only* the first) minor division (# labels = `major_div + 2`).</li> | Any of `major`, `first_last`, `last_only`, `minor_all`, or `minor_first` |
 | `loc` | Controls *where* labels are placed. If `above`, labels will be placed above the bar; if `below`, labels will be placed below. | Any of `above` or `below` |

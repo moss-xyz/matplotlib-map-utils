@@ -534,8 +534,6 @@ The variables that are different are:
 | :--- | :--- | :--- |
 | `linecolor` | The linecolor of the indicator box (i.e. of the edge), as well as the connection lines *and* the lines drawn around the inset map - this is because, in testing, I found that the design of the indicator was drastically improved by having it all match. | Any `matplotlib` color; default is `black` (not red!) |
 | `linewidth` | The width of the edges of the box, as well as the width of the edges of the lines drawn around the inset map. The connector lines will be 80% of this width, as determined by ad hoc testing. | Any positive integer; default is 1 |
-| `connector_color` | (new as of `v4.1.4`) The color of the connection lines, if you want it to be different from `linecolor`. | Any `matplotlib` color; default is `None`, which matches `linecolor` |
-| `connector_width` | (new as of `v4.1.4`) The width of the connection lines, if you want it to be different from `linewidth`. | Any positive number; default is `None`, which matches `linewidth` |
 | `zorder` | (new as of `v3.1.0`) The zorder of the extent indicator patch _drawn on the primary (parent) axis_, which can be used to bring the artist forward / place it behind other axis artists. The lines connect the extent indicator to the extent patch will have a zorder one higher than this value, and the border/frame of the inset map will have a zorder two higher, just to make everything "look good". | Any number; default value is 99 |
 
 ??? note "DetailIndicator Objects"

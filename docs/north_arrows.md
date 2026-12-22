@@ -287,7 +287,7 @@ There are three primary settings that must be supplied each time a north arrow i
 	![comparison of different zorder values for the north arrow](assets/north_arrows/zorder.png)
 
 ### Visible Components
-There are four "visible" components to the north arrow. Each of these is separately customisable, and can be turned off entirely by passing a value of `False` to the function or object creation (passing `None` uses default values).
+There are four "visible" components to the north arrow. Each of these is separately customisable, and can be turned off entirely by passing a value of `False` to the function or object creation (passing `None` uses default values). The other components (`pack`, `aob`, and `rotation`) can't be turned off: passing `False` will raise a warning, and use the default values.
 
 #### Base
 `base` is the bottom-most visible layer and the most important component. 

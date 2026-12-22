@@ -29,7 +29,7 @@ from typing import Literal
 # The information contained in our helper scripts (validation and defaults)
 from .. import config
 from ..validation import scale_bar as sbt
-from ..validation.shared import _aob_kwargs
+from ..validation.shared import _aob_kwargs, _replace_false
 ### CLASSES ###
 
 class ScaleBar(matplotlib.artist.Artist):
@@ -49,7 +49,8 @@ class ScaleBar(matplotlib.artist.Artist):
         
         # If a dictionary is passed to any of the elements, validate that it is "correct", and then store the information
         # Note that we also merge the provided dict with the default style dict, so no keys are missing
-        # Every component is needed to make a scale bar, so None, True, and False all mean "use the defaults"
+        # Every component is needed to make a scale bar, so they can't be turned off
+        bar, units, labels, text, aob = _replace_false(bar=bar, units=units, labels=labels, text=text, aob=aob)
 
         ##### VALIDATING #####
         self._size = size if size is not None else config.DEFAULT_SIZE
@@ -115,6 +116,7 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @bar.setter
     def bar(self, val: dict):
+        val, = _replace_false(bar=val)
         data = val.copy() if isinstance(val, dict) else {}
         data['size'] = self._size
         self._bar = sbt.ScaleBarBarModel(**data).model_dump()
@@ -126,6 +128,7 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @units.setter
     def units(self, val: dict):
+        val, = _replace_false(units=val)
         data = val.copy() if isinstance(val, dict) else {}
         data['size'] = self._size
         if isinstance(self._text, dict):
@@ -139,6 +142,7 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @labels.setter
     def labels(self, val: dict):
+        val, = _replace_false(labels=val)
         data = val.copy() if isinstance(val, dict) else {}
         data['size'] = self._size
         if isinstance(self._text, dict):
@@ -152,6 +156,7 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @text.setter
     def text(self, val: dict):
+        val, = _replace_false(text=val)
         data = val.copy() if isinstance(val, dict) else {}
         data['size'] = self._size
         self._text = sbt.ScaleBarTextModel(**data).model_dump()
@@ -163,6 +168,7 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @aob.setter
     def aob(self, val: dict):
+        val, = _replace_false(aob=val)
         data = val.copy() if isinstance(val, dict) else {}
         data['size'] = self._size
         self._aob = sbt.ScaleBarAobModel(**data).model_dump()
@@ -246,7 +252,8 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     # This works the same as it does with the ScaleBar object(s)
     # If a dictionary is passed to any of the elements, first validate that it is "correct"
     # Note that we also merge the provided dict with the default style dict, so no keys are missing
-    # Every component is needed to make a scale bar, so None, True, and False all mean "use the defaults"
+    # Every component is needed to make a scale bar, so they can't be turned off
+    bar, units, labels, text, aob = _replace_false(bar=bar, units=units, labels=labels, text=text, aob=aob)
     def _build(model, input_val, extra=None):
         data = input_val.copy() if isinstance(input_val, dict) else {}
         data['size'] = _size
@@ -525,6 +532,9 @@ def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     
     _size = size if size is not None else config.DEFAULT_SIZE
     
+    # Doing this here as well means there is only one warning, instead of one for each bar
+    bar, units, labels, text, aob = _replace_false(bar=bar, units=units, labels=labels, text=text, aob=aob)
+    
     def _build(model, input_val):
         data = input_val.copy() if isinstance(input_val, dict) else {}
         data['size'] = _size
@@ -544,12 +554,12 @@ def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
         bar_settings = {"unit":unit, "max":max, "length":length, "major_div":major_div, "minor_div":minor_div}
         if _style == "ticks":
             bar_settings["tick_loc"] = tick_loc
-        # None, True, and False all mean "use the defaults", but the location still needs to be set
+        # None and True both mean "use the defaults", but the location still needs to be set
         label_settings = (labels if isinstance(labels, dict) else {}) | {"loc":label_loc}
         # Creating a bar
         # Because draw is False and return_aob is false, an OffsetImage will be returned
         b = scale_bar(ax, draw=False, size=size, style=style, location="lower left", 
-                      bar=(_bar | bar_settings), units=units, labels=label_settings, text=text, aob=False, return_aob=False)
+                      bar=(_bar | bar_settings), units=units, labels=label_settings, text=text, return_aob=False)
         bars.append(b)
 
     ##### PACKING  #####
@@ -605,7 +615,7 @@ def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
 
 #
 
-# _aob_kwargs is imported from validation.shared
+# _aob_kwargs and _replace_false are imported from validation.shared
 
 # This function handles the configuration steps 
 # (i.e. calculating the length of the bar, its divisions, etc.)

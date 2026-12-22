@@ -70,8 +70,6 @@ class InsetMapExtentModel(BaseModel):
 class InsetMapDetailModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
     to_return: Optional[DetailReturn] = None
-    connector_color: Optional[MatplotlibColor] = None
-    connector_width: Annotated[Optional[Union[float, int]], Field(ge=0)] = None
     zorder: int
 
 ### TYPED DICTS ###

@@ -24,7 +24,7 @@ from typing import Literal
 # The information contained in our helper scripts (validation and defaults)
 from .. import config
 from ..validation import north_arrow as nat
-from ..validation.shared import _aob_kwargs, _del_keys
+from ..validation.shared import _aob_kwargs, _del_keys, _replace_false
 
 ### CLASSES ###
 
@@ -67,10 +67,11 @@ class NorthArrow(matplotlib.artist.Artist):
         self._shadow = _build(nat.NorthArrowShadowModel, shadow)
 
         # Other properties
-        # These can't be turned off, so False means "use the defaults", the same as None
-        self._pack = _build(nat.NorthArrowPackModel, pack or None)
-        self._aob = _build(nat.NorthArrowAobModel, aob or None)
-        self._rotation = _build(nat.NorthArrowRotationModel, rotation or None)
+        # These can't be turned off, as they aren't visible
+        pack, aob, rotation = _replace_false(pack=pack, aob=aob, rotation=rotation)
+        self._pack = _build(nat.NorthArrowPackModel, pack)
+        self._aob = _build(nat.NorthArrowAobModel, aob)
+        self._rotation = _build(nat.NorthArrowRotationModel, rotation)
 
     ## INTERNAL PROPERTIES ##
     # This allows for easy-updating of properties
@@ -163,6 +164,7 @@ class NorthArrow(matplotlib.artist.Artist):
 
     @pack.setter
     def pack(self, val: dict):
+        val, = _replace_false(pack=val)
         data = val.copy() if isinstance(val, dict) else {}
         data['size'] = self._size
         self._pack = nat.NorthArrowPackModel.model_validate(data).model_dump()
@@ -174,6 +176,7 @@ class NorthArrow(matplotlib.artist.Artist):
 
     @aob.setter
     def aob(self, val: dict):
+        val, = _replace_false(aob=val)
         data = val.copy() if isinstance(val, dict) else {}
         data['size'] = self._size
         self._aob = nat.NorthArrowAobModel.model_validate(data).model_dump()
@@ -185,6 +188,7 @@ class NorthArrow(matplotlib.artist.Artist):
 
     @rotation.setter
     def rotation(self, val: dict):
+        val, = _replace_false(rotation=val)
         data = val.copy() if isinstance(val, dict) else {}
         data['size'] = self._size
         self._rotation = nat.NorthArrowRotationModel.model_validate(data).model_dump()
@@ -262,10 +266,11 @@ def north_arrow(ax, draw=True, size: str=None, location: nat.Location="upper rig
     _fancy = _build(nat.NorthArrowFancyModel, fancy)
     _label = _build(nat.NorthArrowLabelModel, label)
     _shadow = _build(nat.NorthArrowShadowModel, shadow)
-    # These can't be turned off, so False means "use the defaults", the same as None
-    _pack = _build(nat.NorthArrowPackModel, pack or None)
-    _aob = _build(nat.NorthArrowAobModel, aob or None)
-    _rotation = _build(nat.NorthArrowRotationModel, rotation or None)
+    # These can't be turned off, as they aren't visible
+    pack, aob, rotation = _replace_false(pack=pack, aob=aob, rotation=rotation)
+    _pack = _build(nat.NorthArrowPackModel, pack)
+    _aob = _build(nat.NorthArrowAobModel, aob)
+    _rotation = _build(nat.NorthArrowRotationModel, rotation)
     
     # First, getting the figure for our axes
     fig = ax.get_figure()

@@ -213,8 +213,6 @@ OPTIONS = {
         "linecolor": "blue",
         "alpha": (0.1, {"facecolor": "blue"}),
         "linewidth": 5,
-        "connector_color": "red",
-        "connector_width": 5,
         "zorder": -1,
     }),
 }

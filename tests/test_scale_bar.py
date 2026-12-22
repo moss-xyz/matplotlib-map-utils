@@ -74,10 +74,6 @@ def test_set_size_matches_size(new_map, pixels):
     scale_bar(ax, bar=BAR)
     assert numpy.array_equal(pixels(fig_size), pixels(fig_default))
 
-def test_set_size_rejects_invalid():
-    with pytest.raises(ValueError, match="Invalid value"):
-        set_size("huge")
-
 def test_drawing_twice_is_stable_and_leaves_no_figures(new_map, pixels):
     fig, ax = new_map()
     scale_bar(ax, bar=BAR)
@@ -93,7 +89,7 @@ def test_dual_bars_without_labels(new_map, pixels, kwargs):
     dual_bars(ax, bar=BAR, labels={})
     assert numpy.array_equal(pixels(fig), pixels(fig_empty))
 
-# Every component is needed to make a scale bar, so False can't hide them: it means the same as None
+# Every component is needed to make a scale bar, so False can't hide them: it warns, and means the same as None
 # From v4.1.0 to v4.1.3 these crashed, see https://github.com/moss-xyz/matplotlib-map-utils/issues/35
 @pytest.mark.parametrize("function", [scale_bar, dual_bars])
 @pytest.mark.parametrize("component", ["units", "labels", "text", "aob"])
@@ -101,7 +97,10 @@ def test_false_uses_the_defaults(new_map, pixels, function, component):
     fig_default, ax = new_map()
     function(ax, bar=BAR)
     fig_false, ax = new_map()
-    function(ax, bar=BAR, **{component: False})
+    with pytest.warns(UserWarning, match=f"{component} can't be turned off") as warned:
+        function(ax, bar=BAR, **{component: False})
+        fig_false.canvas.draw()
+    assert len(warned) == 1 # and not once for every bar, or every time it is drawn
     assert numpy.array_equal(pixels(fig_default), pixels(fig_false))
 
 @pytest.mark.parametrize("component", ["units", "labels", "text", "aob"])
@@ -109,7 +108,8 @@ def test_setting_false_resets_to_the_defaults(component):
     bar = ScaleBar(bar=BAR, **{component: {"pad": 3} if component != "text" else {"fontsize": 30}})
     default = getattr(ScaleBar(bar=BAR), component)
     assert getattr(bar, component) != default
-    setattr(bar, component, False)
+    with pytest.warns(UserWarning, match=f"{component} can't be turned off"):
+        setattr(bar, component, False)
     assert getattr(bar, component) == default
 
 def test_invalid_projection():

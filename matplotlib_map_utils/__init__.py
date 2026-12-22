@@ -25,6 +25,7 @@ __all__ = ["NorthArrow", "north_arrow",
            "InsetMapPlotDict"]
 
 from . import config
+from .validation.shared import _get_size_key
 
 def set_size(size: Literal["xs","xsmall","x-small",
                            "sm","small",
@@ -32,16 +33,5 @@ def set_size(size: Literal["xs","xsmall","x-small",
                            "lg","large",
                            "xl","xlarge","x-large"]):
     
-    # standardize the size string
-    size_map = {
-        "xs": "xs", "xsmall": "xs", "x-small": "xs",
-        "sm": "sm", "small": "sm",
-        "md": "md", "medium": "md",
-        "lg": "lg", "large": "lg",
-        "xl": "xl", "xlarge": "xl", "x-large": "xl"
-    }
-    
-    if size.lower() not in size_map:
-        raise ValueError("Invalid value supplied, try one of ['xsmall', 'small', 'medium', 'large', 'xlarge']")
-        
-    config.DEFAULT_SIZE = size_map[size.lower()]
+    # This will raise an error if the size is invalid
+    config.DEFAULT_SIZE = _get_size_key(size)
