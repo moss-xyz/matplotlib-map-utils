@@ -1059,7 +1059,7 @@ def _format_numeric(val, fmt, integer_override=True):
         return val
     # If the format is a string, we return a function that formats the string as desired
     else:
-        if integer_override == True and type(val) == int or (type(val) == float and val % 1 == 0):
+        if integer_override == True and (type(val) == int or (type(val) == float and val % 1 == 0)):
             return f"{int(val)}"
         else:
             return f"{val:{fmt}}"

@@ -120,7 +120,7 @@ OPTIONS = {
     (draw_scale_bar, "labels"): (sbt.ScaleBarLabelsModel, TEXT | {
         "labels": ["a", "b", "c"],
         "format": (".1f", {"bar": {"max": 25, "major_div": 2}}), # 12.5 is the only label that isn't a whole number
-        "format_int": known_bug(False),
+        "format_int": False,
         "style": "first_last",
         "loc": "below",
         "textcolors": ["red", "blue"],

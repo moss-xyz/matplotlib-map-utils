@@ -173,6 +173,11 @@ def test_segment_labels(minor_type, style, expected):
     segments = _config_seg(100, 1, 2, 2, minor_type, style, None, ".2f", True)
     assert [s["label"] for s in segments] == expected
 
+def test_segment_labels_without_integer_override():
+    segments = _config_seg(100, 1, 2, 2, "none", "major", None, ".2f", False)
+    assert [s["label"] for s in segments] == ["0.00", "50.00", "100.00"]
+
+
 def test_segment_custom_labels():
     with pytest.warns(UserWarning, match="Fewer labels"):
         segments = _config_seg(100, 1, 2, 1, "none", "major", ["start", 50], ".1f", True)
@@ -192,6 +197,19 @@ def test_expand_list():
 @pytest.mark.parametrize("value, fmt, expected", [(50.0, ".2f", "50"), (12.5, ".2f", "12.50"), (12.5, "", 12.5)])
 def test_format_numeric(value, fmt, expected):
     assert _format_numeric(value, fmt) == expected
+
+@pytest.mark.parametrize("value, fmt, expected", [
+    (0.0, ".2f", "0.00"),
+    (50.0, ".2f", "50.00"),
+    (50, ".2f", "50.00"),
+    (-50.0, ".1f", "-50.0"),
+    (12.5, ".2f", "12.50"),
+    (50.0, "", 50.0),
+    (50.0, None, 50.0),
+])
+def test_format_numeric_without_integer_override(value, fmt, expected):
+    assert _format_numeric(value, fmt, False) == expected
+
 
 def test_convert_font_size():
     assert _convert_font_size(7) == 7
