@@ -174,20 +174,14 @@ def test_extent_indicator_class(new_map):
         pytest.param((0.2, 0.2), (0.7, 0.7), id="extent_upper_right"),
         pytest.param((0.8, 0.2), (0.3, 0.7), id="extent_upper_left"),
         pytest.param((0.2, 0.8), (0.7, 0.3), id="extent_lower_right"),
-        pytest.param(
-            (0.8, 0.8),
-            (0.3, 0.3),
-            id="extent_lower_left",
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason="known bug: https://github.com/moss-xyz/matplotlib-map-utils/issues/31",
-            ),
-        ),
+        pytest.param((0.8, 0.8), (0.3, 0.3), id="extent_lower_left"),
         pytest.param((0.2, 0.5), (0.7, 0.5), id="extent_right"),
         pytest.param((0.8, 0.5), (0.3, 0.5), id="extent_left"),
         pytest.param((0.5, 0.2), (0.5, 0.7), id="extent_above"),
         pytest.param((0.5, 0.8), (0.5, 0.3), id="extent_below"),
+        pytest.param((0.8, 0.8), (0.3, 0.6), id="extent_left_and_slightly_below"),
+        pytest.param((0.8, 0.8), (0.3, 0.7), id="extent_left_and_partly_beside"),
+        pytest.param((0.2, 0.2), (0.7, 0.2 + 0.5 / 4.8 - 0.05), id="tops_line_up"),
     ],
 )
 def test_detail_lines_avoid_the_boxes(new_map, center, zoom):
@@ -204,6 +198,32 @@ def test_detail_lines_avoid_the_boxes(new_map, center, zoom):
         for box in boxes:
             assert line.distance(box) == pytest.approx(0, abs=1e-6)  # the line has to reach the box...
             assert line.intersection(box.buffer(-1e-6)).is_empty  # ...without going inside of it
+
+
+# Without straighten, the corners of the extent are returned in a different order
+def test_detail_lines_do_not_depend_on_straighten(new_map):
+    _, ax, iax = map_with_inset(new_map, center=(0.8, 0.8), zoom=(0.3, 0.3))
+    lines = [
+        numpy.array(sorted(numpy.array(indicate_detail(ax, iax, 3857, 3857, straighten=s, to_return="lines")).tolist()))
+        for s in (True, False)
+    ]
+    assert lines[0] == pytest.approx(lines[1])
+
+
+# There is no good way to connect boxes when one is inside of the other
+def test_detail_has_no_lines_when_the_extent_is_inside_the_inset(new_map):
+    _, ax, iax = map_with_inset(new_map, center=(0.5, 0.5), zoom=(0.5, 0.5))
+    assert indicate_detail(ax, iax, 3857, 3857, pad=0, to_return="lines") == []
+    assert len(ax.lines) == 0
+
+
+# If they only partly overlap, the lines still go around the outside
+def test_detail_lines_when_the_boxes_partly_overlap(new_map):
+    _, ax, iax = map_with_inset(new_map, center=(0.5, 0.5), zoom=(0.6, 0.6))
+    lines = indicate_detail(ax, iax, 3857, 3857, pad=0, to_return="lines")
+    half = 0.5 / 4.8
+    expected = [[(0.55, 0.65), (0.5 - half, 0.5 + half)], [(0.65, 0.55), (0.5 + half, 0.5 - half)]]
+    assert numpy.array(sorted(numpy.array(lines).tolist())) == pytest.approx(numpy.array(expected))
 
 
 # see https://github.com/moss-xyz/matplotlib-map-utils/issues/39
