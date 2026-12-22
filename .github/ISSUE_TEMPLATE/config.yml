@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Question
+    url: https://github.com/moss-xyz/matplotlib-map-utils/discussions/categories/q-a
+    about: Get help with using the package
+  - name: Security problem
+    url: https://github.com/moss-xyz/matplotlib-map-utils/security/advisories/new
+    about: Report it privately, rather than in a public issue

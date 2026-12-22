@@ -1,0 +1,22 @@
+name: Idea or feature request
+description: Something you would like the package to do
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: What are you trying to do?
+      description: An example of a map you want to make is really helpful.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: How would you like it to work?
+      description: If you have code in mind, even if it doesn't work yet, please include it.
+  - type: checkboxes
+    id: help
+    attributes:
+      label: Would you like to work on this?
+      options:
+        - label: Yes, once we've agreed on how it should work
