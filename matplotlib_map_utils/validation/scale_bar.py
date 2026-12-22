@@ -6,20 +6,49 @@
 ### IMPORTING PACKAGES ###
 
 # Pydantic type validation
-from typing import Annotated, Union, Tuple, List, Optional, Literal, Any, TypedDict
-from pydantic import ConfigDict, BaseModel, Field, BeforeValidator, model_validator
-from .shared import (MatplotlibColor, MatplotlibFontsize, CRSInput, _validate_crs_input, _get_size_key,
-                     ScaleBarStyle, Location, BarUnit, MinorType, TickLoc, LabelStyle, LabelsLoc, UnitsLoc,
-                     FontFamily, FontStyle, FontWeight, RotationMode)
+from typing import Annotated, Any, List, Literal, Optional, Tuple, TypedDict, Union
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+
 from .. import config
 from ..defaults import scale_bar as sbd
+from .shared import (
+    BarUnit,
+    CRSInput,
+    FontFamily,
+    FontStyle,
+    FontWeight,
+    LabelsLoc,
+    LabelStyle,
+    Location,
+    MatplotlibColor,
+    MatplotlibFontsize,
+    MinorType,
+    RotationMode,
+    ScaleBarStyle,
+    TickLoc,
+    UnitsLoc,
+    _get_size_key,
+    _validate_crs_input,
+)
 
 ### ALL ###
 # This code tells other packages what to import if not explicitly stated
 __all__ = [
-    "preferred_divs", "convert_dict", "units_standard",
-    "ScaleBarPrimaryModel", "ScaleBarBarModel", "ScaleBarLabelsModel", "ScaleBarUnitsModel", "ScaleBarTextModel", "ScaleBarAobModel",
-    "ScaleBarBarDict", "ScaleBarLabelsDict", "ScaleBarUnitsDict", "ScaleBarTextDict", "ScaleBarAobDict"
+    "preferred_divs",
+    "convert_dict",
+    "units_standard",
+    "ScaleBarPrimaryModel",
+    "ScaleBarBarModel",
+    "ScaleBarLabelsModel",
+    "ScaleBarUnitsModel",
+    "ScaleBarTextModel",
+    "ScaleBarAobModel",
+    "ScaleBarBarDict",
+    "ScaleBarLabelsDict",
+    "ScaleBarUnitsDict",
+    "ScaleBarTextDict",
+    "ScaleBarAobDict",
 ]
 
 ### CONSTANTS ###
@@ -29,27 +58,27 @@ __all__ = [
 # A list of preferred "highest" numbers
 # And the corresponding major and min divs
 preferred_divs = {
-    2:[4,2],
-    2.5:[5,1],
-    3:[3,3],
-    4:[4,2],
-    5:[5,1],
-    6:[3,2],
-    7:[2,1],
-    8:[4,2],
-    9:[3,3],
-    10:[2,1],
+    2: [4, 2],
+    2.5: [5, 1],
+    3: [3, 3],
+    4: [4, 2],
+    5: [5, 1],
+    6: [3, 2],
+    7: [2, 1],
+    8: [4, 2],
+    9: [3, 3],
+    10: [2, 1],
 }
 
 # For converting between units
 # Everything is relative to the meter
 convert_dict = {
-    "m":1,
-    "ft":0.3048,
-    "yd":0.9144,
-    "mi":1609.34,
-    "nmi":1852,
-    "km":1000,
+    "m": 1,
+    "ft": 0.3048,
+    "yd": 0.9144,
+    "mi": 1609.34,
+    "nmi": 1852,
+    "km": 1000,
 }
 
 # Standardizing the text of the units
@@ -59,29 +88,51 @@ units_standard = {
     # "deg":"deg", "deg":"degree",
     # feet
     # the last one at the end is how many projections report it
-    "ft":"ft", "ftUS":"ft", "foot":"ft", "feet":"ft", "US survey foot":"ft",
+    "ft": "ft",
+    "ftUS": "ft",
+    "foot": "ft",
+    "feet": "ft",
+    "US survey foot": "ft",
     # yards
-    "yd":"yd", "yard":"yd", "yards":"yd",
+    "yd": "yd",
+    "yard": "yd",
+    "yards": "yd",
     # miles
-    "mi":"mi", "mile":"mi", "miles":"mi",
+    "mi": "mi",
+    "mile": "mi",
+    "miles": "mi",
     # nautical miles
     # note that nm is NOT accepted - that is nanometers!
-    "nmi":"nmi", "nautical":"nmi", "nautical mile":"nmi", "nautical miles":"nmi",
+    "nmi": "nmi",
+    "nautical": "nmi",
+    "nautical mile": "nmi",
+    "nautical miles": "nmi",
     # meters
-    "m":"m", "meter":"m", "metre":"m", "meters":"m", "metres":"m",
+    "m": "m",
+    "meter": "m",
+    "metre": "m",
+    "meters": "m",
+    "metres": "m",
     # kilometers
-    "km":"km", "kilometer":"km", "kilometers":"km", "kilometre":"km", "kilometres":"km",
+    "km": "km",
+    "kilometer": "km",
+    "kilometers": "km",
+    "kilometre": "km",
+    "kilometres": "km",
 }
 
 ### COMPONENT MODELS ###
+
 
 class ScaleBarPrimaryModel(BaseModel):
     style: ScaleBarStyle
     location: Location
     zorder: int
 
+
 # The non-CRS values accepted for bar["projection"]
-custom_projections = ["px","pixel","pixels","pt","point","points","dx","custom","axis"]
+custom_projections = ["px", "pixel", "pixels", "pt", "point", "points", "dx", "custom", "axis"]
+
 
 # The string check has to come first: comparing a pyproj.CRS to a string makes pyproj try to parse
 # that string as a CRS, which was ~95% of the scale bar's render time
@@ -89,12 +140,15 @@ custom_projections = ["px","pixel","pixels","pt","point","points","dx","custom",
 def _is_custom_projection(v):
     return isinstance(v, str) and v.lower() in custom_projections
 
+
 def _validate_scalebar_projection(v):
     if _is_custom_projection(v):
         return v.lower()
     return _validate_crs_input(v)
-    
+
+
 ScaleBarProjection = Annotated[Any, BeforeValidator(_validate_scalebar_projection)]
+
 
 class ScaleBarBarModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -123,14 +177,17 @@ class ScaleBarBarModel(BaseModel):
     raster_dpi: Annotated[Optional[Union[float, int]], Field(ge=1)] = None
     raster_dpi_scale: Annotated[Optional[Union[float, int]], Field(ge=0.0001)] = None
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
         defaults = sbd._DEFAULTS_SB[_get_size_key(size)][0]
         return defaults | data
+
 
 class ScaleBarLabelsModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -151,26 +208,37 @@ class ScaleBarLabelsModel(BaseModel):
     sep: Annotated[Union[float, int], Field(ge=0)]
     pad: Annotated[Union[float, int], Field(ge=0)]
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
-        text_defaults = data.pop('text', None)
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
+        text_defaults = data.pop("text", None)
         defaults = sbd._DEFAULTS_SB[_get_size_key(size)][1]
         merged = defaults | data
         # Apply text cascade: text properties act as fallbacks for labels
         if text_defaults is not None:
-            text_fields = ['fontsize', 'fontfamily', 'fontstyle', 'fontweight',
-                           'stroke_width', 'stroke_color', 'rotation', 'rotation_mode']
+            text_fields = [
+                "fontsize",
+                "fontfamily",
+                "fontstyle",
+                "fontweight",
+                "stroke_width",
+                "stroke_color",
+                "rotation",
+                "rotation_mode",
+            ]
             for field in text_fields:
                 if field in text_defaults and merged.get(field) is None:
                     merged[field] = text_defaults[field]
             # textcolor -> textcolors rename for labels
-            if merged.get('textcolors') is None and 'textcolor' in text_defaults:
-                merged['textcolors'] = text_defaults['textcolor']
+            if merged.get("textcolors") is None and "textcolor" in text_defaults:
+                merged["textcolors"] = text_defaults["textcolor"]
         return merged
+
 
 class ScaleBarUnitsModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -188,23 +256,35 @@ class ScaleBarUnitsModel(BaseModel):
     sep: Annotated[Union[float, int], Field(ge=0)]
     pad: Annotated[Union[float, int], Field(ge=0)]
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
-        text_defaults = data.pop('text', None)
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
+        text_defaults = data.pop("text", None)
         defaults = sbd._DEFAULTS_SB[_get_size_key(size)][2]
         merged = defaults | data
         # Apply text cascade: text properties act as fallbacks for units
         if text_defaults is not None:
-            text_fields = ['fontsize', 'textcolor', 'fontfamily', 'fontstyle', 'fontweight',
-                           'stroke_width', 'stroke_color', 'rotation', 'rotation_mode']
+            text_fields = [
+                "fontsize",
+                "textcolor",
+                "fontfamily",
+                "fontstyle",
+                "fontweight",
+                "stroke_width",
+                "stroke_color",
+                "rotation",
+                "rotation_mode",
+            ]
             for field in text_fields:
                 if field in text_defaults and merged.get(field) is None:
                     merged[field] = text_defaults[field]
         return merged
+
 
 class ScaleBarTextModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -218,14 +298,17 @@ class ScaleBarTextModel(BaseModel):
     rotation: Annotated[Optional[Union[float, int]], Field(ge=-360, le=360)] = None
     rotation_mode: Optional[RotationMode] = None
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
         defaults = sbd._DEFAULTS_SB[_get_size_key(size)][3]
         return defaults | data
+
 
 class ScaleBarAobModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -239,14 +322,17 @@ class ScaleBarAobModel(BaseModel):
     bbox_to_anchor: Optional[Any] = None
     bbox_transform: Optional[Any] = None
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
         defaults = sbd._DEFAULTS_SB[_get_size_key(size)][4]
         return defaults | data
+
 
 ### TYPED DICTS ###
 # These mirror the user-facing fields of the models above, purely for editor
@@ -255,6 +341,7 @@ class ScaleBarAobModel(BaseModel):
 # through the pydantic models above. total=False marks every key optional, since
 # users supply partial configs. Literal-typed fields reuse the shared aliases so
 # their allowed values stay in lockstep with the models.
+
 
 class ScaleBarBarDict(TypedDict, total=False):
     projection: Any
@@ -282,6 +369,7 @@ class ScaleBarBarDict(TypedDict, total=False):
     raster_dpi: float | int
     raster_dpi_scale: float | int
 
+
 class ScaleBarLabelsDict(TypedDict, total=False):
     labels: list | tuple
     format: str
@@ -300,6 +388,7 @@ class ScaleBarLabelsDict(TypedDict, total=False):
     sep: float | int
     pad: float | int
 
+
 class ScaleBarUnitsDict(TypedDict, total=False):
     label: str
     loc: UnitsLoc
@@ -315,6 +404,7 @@ class ScaleBarUnitsDict(TypedDict, total=False):
     sep: float | int
     pad: float | int
 
+
 class ScaleBarTextDict(TypedDict, total=False):
     fontsize: float | int | str
     textcolor: Any
@@ -325,6 +415,7 @@ class ScaleBarTextDict(TypedDict, total=False):
     stroke_color: Any
     rotation: float | int
     rotation_mode: RotationMode
+
 
 class ScaleBarAobDict(TypedDict, total=False):
     facecolor: Any

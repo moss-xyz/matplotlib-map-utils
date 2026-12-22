@@ -16,8 +16,8 @@
 
 # Map
 _INSET_MAP_XS = {
-    "imsize":0.5,
-    "pad":0.05,
+    "imsize": 0.5,
+    "pad": 0.05,
 }
 
 ## SMALL DEFAULTS
@@ -25,8 +25,8 @@ _INSET_MAP_XS = {
 
 # Map
 _INSET_MAP_SM = {
-    "imsize":1,
-    "pad":0.1,
+    "imsize": 1,
+    "pad": 0.1,
 }
 
 ## MEDIUM DEFAULTS
@@ -34,8 +34,8 @@ _INSET_MAP_SM = {
 
 # Map
 _INSET_MAP_MD = {
-    "imsize":2,
-    "pad":0.25,
+    "imsize": 2,
+    "pad": 0.25,
 }
 
 ## LARGE DEFAULTS
@@ -43,8 +43,8 @@ _INSET_MAP_MD = {
 
 # Map
 _INSET_MAP_LG = {
-    "imsize":4,
-    "pad":0.5,
+    "imsize": 4,
+    "pad": 0.5,
 }
 
 ## X-LARGE DEFAULTS
@@ -52,16 +52,16 @@ _INSET_MAP_LG = {
 
 # Map
 _INSET_MAP_XL = {
-    "imsize":8,
-    "pad":1,
+    "imsize": 8,
+    "pad": 1,
 }
 
 ## CONTAINER
 # This makes an easy-to-call dictionary of all the defaults we've set, for easy unpacking by the set_size function
 _DEFAULTS_IM = {
-    "xs":[_INSET_MAP_XS],
-    "sm":[_INSET_MAP_SM],
-    "md":[_INSET_MAP_MD],
-    "lg":[_INSET_MAP_LG],
-    "xl":[_INSET_MAP_XL],
+    "xs": [_INSET_MAP_XS],
+    "sm": [_INSET_MAP_SM],
+    "md": [_INSET_MAP_MD],
+    "lg": [_INSET_MAP_LG],
+    "xl": [_INSET_MAP_XL],
 }

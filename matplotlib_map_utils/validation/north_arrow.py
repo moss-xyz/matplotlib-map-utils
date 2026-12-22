@@ -7,25 +7,53 @@
 
 # Default packages
 import warnings
+
 # The types we use in this script
-from typing import Annotated, Union, Tuple, Optional, Literal, Any, TypedDict
+from typing import Annotated, Any, Literal, Optional, Tuple, TypedDict, Union
+
 # Pydantic type validation
-from pydantic import ConfigDict, BaseModel, Field, BeforeValidator, model_validator
-from .shared import (MatplotlibColor, Numpy2DArray, MatplotlibFontsize, CRSInput, _get_size_key,
-                     Location, LabelPosition, HAlign, VAlign, FontFamily, FontStyle, FontWeight,
-                     PackAlign, PackMode, RotationReference)
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
+
 from .. import config
 from ..defaults import north_arrow as nad
+from .shared import (
+    CRSInput,
+    FontFamily,
+    FontStyle,
+    FontWeight,
+    HAlign,
+    LabelPosition,
+    Location,
+    MatplotlibColor,
+    MatplotlibFontsize,
+    Numpy2DArray,
+    PackAlign,
+    PackMode,
+    RotationReference,
+    VAlign,
+    _get_size_key,
+)
 
 ### ALL ###
 # This code tells other packages what to import if not explicitly stated
 __all__ = [
-    "NorthArrowPrimaryModel", "NorthArrowBaseModel", "NorthArrowFancyModel",
-    "NorthArrowLabelModel", "NorthArrowShadowModel", "NorthArrowPackModel",
-    "NorthArrowAobModel", "NorthArrowRotationModel",
-    "NorthArrowBaseDict", "NorthArrowFancyDict", "NorthArrowLabelDict", "NorthArrowShadowDict",
-    "NorthArrowPackDict", "NorthArrowAobDict", "NorthArrowRotationDict"
+    "NorthArrowPrimaryModel",
+    "NorthArrowBaseModel",
+    "NorthArrowFancyModel",
+    "NorthArrowLabelModel",
+    "NorthArrowShadowModel",
+    "NorthArrowPackModel",
+    "NorthArrowAobModel",
+    "NorthArrowRotationModel",
+    "NorthArrowBaseDict",
+    "NorthArrowFancyDict",
+    "NorthArrowLabelDict",
+    "NorthArrowShadowDict",
+    "NorthArrowPackDict",
+    "NorthArrowAobDict",
+    "NorthArrowRotationDict",
 ]
+
 
 ### COMPONENT MODELS ###
 class NorthArrowPrimaryModel(BaseModel):
@@ -33,15 +61,18 @@ class NorthArrowPrimaryModel(BaseModel):
     scale: Annotated[Optional[Union[float, int]], Field(ge=0)] = None
     zorder: int
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
-        if data.get('scale') is None:
-            data['scale'] = nad._DEFAULTS_NA[_get_size_key(size)][0]
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
+        if data.get("scale") is None:
+            data["scale"] = nad._DEFAULTS_NA[_get_size_key(size)][0]
         return data
+
 
 class NorthArrowBaseModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -51,14 +82,17 @@ class NorthArrowBaseModel(BaseModel):
     linewidth: Annotated[Union[float, int], Field(ge=0)]
     zorder: int
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
         defaults = nad._DEFAULTS_NA[_get_size_key(size)][1]
         return defaults | data
+
 
 class NorthArrowFancyModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -66,14 +100,17 @@ class NorthArrowFancyModel(BaseModel):
     facecolor: MatplotlibColor
     zorder: int
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
         defaults = nad._DEFAULTS_NA[_get_size_key(size)][2]
         return defaults | data
+
 
 class NorthArrowLabelModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -91,28 +128,34 @@ class NorthArrowLabelModel(BaseModel):
     rotation: Annotated[Union[float, int], Field(ge=-360, le=360)]
     zorder: int
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
         defaults = nad._DEFAULTS_NA[_get_size_key(size)][3]
         return defaults | data
+
 
 class NorthArrowShadowModel(BaseModel):
     offset: Tuple[Union[float, int], Union[float, int]]
     alpha: Annotated[Optional[Union[float, int]], Field(ge=0, le=1)] = None
     shadow_rgbFace: MatplotlibColor
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
         defaults = nad._DEFAULTS_NA[_get_size_key(size)][4]
         return defaults | data
+
 
 class NorthArrowPackModel(BaseModel):
     sep: Annotated[Union[float, int], Field(ge=0)]
@@ -122,14 +165,17 @@ class NorthArrowPackModel(BaseModel):
     height: Annotated[Optional[Union[float, int]], Field(ge=0)] = None
     mode: PackMode
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
         defaults = nad._DEFAULTS_NA[_get_size_key(size)][5]
         return defaults | data
+
 
 class NorthArrowAobModel(BaseModel):
     facecolor: Optional[MatplotlibColor] = None
@@ -142,14 +188,17 @@ class NorthArrowAobModel(BaseModel):
     bbox_to_anchor: Optional[Any] = None
     bbox_transform: Optional[Any] = None
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_size_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        size = data.pop('size', config.DEFAULT_SIZE)
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        size = data.pop("size", config.DEFAULT_SIZE)
         defaults = nad._DEFAULTS_NA[_get_size_key(size)][6]
         return defaults | data
+
 
 class NorthArrowRotationModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
@@ -158,17 +207,19 @@ class NorthArrowRotationModel(BaseModel):
     reference: Optional[RotationReference] = None
     coords: Optional[Tuple[Union[float, int], Union[float, int]]] = None
 
-    @model_validator(mode='before')
+    @model_validator(mode="before")
     @classmethod
     def apply_defaults(cls, data: Any) -> Any:
-        if data is None or data is True: data = {}
-        if not isinstance(data, dict): return data
-        data.pop('size', None) # ignore size
+        if data is None or data is True:
+            data = {}
+        if not isinstance(data, dict):
+            return data
+        data.pop("size", None)  # ignore size
         defaults = nad._ROTATION_ALL
         # The default of 0 degrees can't apply if the user is asking for north to be calculated:
         # validate_rotation_logic would treat it as a manual angle, and ignore the crs entirely
-        if any(data.get(k) is not None for k in ["crs","reference","coords"]):
-            defaults = defaults | {"degrees":None}
+        if any(data.get(k) is not None for k in ["crs", "reference", "coords"]):
+            defaults = defaults | {"degrees": None}
         return defaults | data
 
     @model_validator(mode="after")
@@ -179,10 +230,15 @@ class NorthArrowRotationModel(BaseModel):
                     raise ValueError("If degrees is None and reference is 'center', a valid crs must be supplied")
             else:
                 if self.crs is None or self.reference is None or self.coords is None:
-                    raise ValueError("If degrees is None, crs, reference, and coords cannot be None: please provide a valid input for each of these variables instead")
-        elif isinstance(self.degrees, (int, float)) and (self.crs is not None or self.reference is not None or self.coords is not None):
+                    raise ValueError(
+                        "If degrees is None, crs, reference, and coords cannot be None: please provide a valid input for each of these variables instead"
+                    )
+        elif isinstance(self.degrees, (int, float)) and (
+            self.crs is not None or self.reference is not None or self.coords is not None
+        ):
             warnings.warn("A value for degrees was supplied; values for crs, reference, and coords will be ignored")
         return self
+
 
 ### TYPED DICTS ###
 # These mirror the user-facing fields of the models above, purely for editor
@@ -192,6 +248,7 @@ class NorthArrowRotationModel(BaseModel):
 # users supply partial configs. Literal-typed fields reuse the shared aliases so
 # their allowed values stay in lockstep with the models.
 
+
 class NorthArrowBaseDict(TypedDict, total=False):
     coords: Any
     facecolor: Any
@@ -199,10 +256,12 @@ class NorthArrowBaseDict(TypedDict, total=False):
     linewidth: float | int
     zorder: int
 
+
 class NorthArrowFancyDict(TypedDict, total=False):
     coords: Any
     facecolor: Any
     zorder: int
+
 
 class NorthArrowLabelDict(TypedDict, total=False):
     text: str
@@ -219,10 +278,12 @@ class NorthArrowLabelDict(TypedDict, total=False):
     rotation: float | int
     zorder: int
 
+
 class NorthArrowShadowDict(TypedDict, total=False):
     offset: tuple
     alpha: float | int
     shadow_rgbFace: Any
+
 
 class NorthArrowPackDict(TypedDict, total=False):
     sep: float | int
@@ -231,6 +292,7 @@ class NorthArrowPackDict(TypedDict, total=False):
     width: float | int
     height: float | int
     mode: PackMode
+
 
 class NorthArrowAobDict(TypedDict, total=False):
     facecolor: Any
@@ -242,6 +304,7 @@ class NorthArrowAobDict(TypedDict, total=False):
     frameon: bool
     bbox_to_anchor: Any
     bbox_transform: Any
+
 
 class NorthArrowRotationDict(TypedDict, total=False):
     degrees: float | int

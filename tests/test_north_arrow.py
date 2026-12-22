@@ -13,25 +13,34 @@ AWAY = {"xlim": (0, 400_000), "ylim": (200_000, 600_000), "figsize": (3, 3)}
 
 ### IMAGES ###
 
-@pytest.mark.parametrize("name, kwargs", [
-    ("default", {}),
-    ("size_xs", {"size": "xs"}),
-    ("size_lg", {"size": "lg"}),
-    ("scale", {"scale": 0.25}),
-    ("rotated", {"rotation": {"degrees": 35}}),
-    ("no_fancy", {"fancy": False}),
-    ("no_shadow", {"shadow": False}),
-    ("no_label", {"label": False}),
-    ("label_left", {"label": {"position": "left", "text": "North", "fontsize": 12}}),
-    ("colors", {"base": {"facecolor": "yellow", "edgecolor": "red", "linewidth": 3}, "fancy": {"facecolor": "blue"}}),
-    ("aob", {"location": "lower left", "aob": {"facecolor": "white", "edgecolor": "black", "pad": 1}}),
-])
+
+@pytest.mark.parametrize(
+    "name, kwargs",
+    [
+        ("default", {}),
+        ("size_xs", {"size": "xs"}),
+        ("size_lg", {"size": "lg"}),
+        ("scale", {"scale": 0.25}),
+        ("rotated", {"rotation": {"degrees": 35}}),
+        ("no_fancy", {"fancy": False}),
+        ("no_shadow", {"shadow": False}),
+        ("no_label", {"label": False}),
+        ("label_left", {"label": {"position": "left", "text": "North", "fontsize": 12}}),
+        (
+            "colors",
+            {"base": {"facecolor": "yellow", "edgecolor": "red", "linewidth": 3}, "fancy": {"facecolor": "blue"}},
+        ),
+        ("aob", {"location": "lower left", "aob": {"facecolor": "white", "edgecolor": "black", "pad": 1}}),
+    ],
+)
 def test_image(new_map, check_image, name, kwargs):
     fig, ax = new_map(figsize=(2.5, 2.5))
     north_arrow(ax, **({"location": "center"} | kwargs))
     check_image(fig, f"north_arrow_{name}")
 
+
 ### ROTATION ###
+
 
 # Returns the angle that the arrow was actually drawn at, in degrees counter-clockwise from straight up
 # Reading it as it is drawn (instead of from our own functions) means this doesn't depend on how the arrow is built
@@ -39,18 +48,23 @@ def test_image(new_map, check_image, name, kwargs):
 def drawn_angle(monkeypatch):
     angles = []
     original = matplotlib.patches.Polygon.draw
+
     def _draw(self, renderer):
         matrix = self.get_transform().get_matrix()
         angles.append(math.degrees(math.atan2(matrix[1, 0], matrix[0, 0])))
         return original(self, renderer)
+
     monkeypatch.setattr(matplotlib.patches.Polygon, "draw", _draw)
+
     def _drawn_angle(fig):
         angles.clear()
         fig.canvas.draw()
         assert angles, "No arrow was drawn"
-        assert angles == pytest.approx([angles[0]] * len(angles)) # base and fancy have to agree
+        assert angles == pytest.approx([angles[0]] * len(angles))  # base and fancy have to agree
         return angles[0]
+
     return _drawn_angle
+
 
 # The angle from grid north to true north, according to pyproj
 def true_north(crs, x, y):
@@ -58,41 +72,53 @@ def true_north(crs, x, y):
     lng, lat = pyproj.Transformer.from_crs(crs, crs.geodetic_crs, always_xy=True).transform(x, y)
     return pyproj.Proj(crs).get_factors(lng, lat).meridian_convergence
 
+
 def add_with_function(ax, rotation):
     north_arrow(ax, rotation=rotation)
 
+
 def add_with_class(ax, rotation):
     ax.add_artist(NorthArrow(rotation=rotation))
+
 
 def add_with_property(ax, rotation):
     arrow = NorthArrow(rotation={"degrees": 10})
     arrow.rotation = rotation
     ax.add_artist(arrow)
 
+
 METHODS = [add_with_function, add_with_class, add_with_property]
+
 
 # From v4.1.0 to v4.1.2 all of these pointed straight up
 @pytest.mark.parametrize("add", METHODS)
-@pytest.mark.parametrize("rotation, point", [
-    ({"crs": 3520, "reference": "center"}, (200_000, 400_000)),
-    ({"crs": 3520, "reference": "center", "degrees": None}, (200_000, 400_000)),
-    ({"crs": pyproj.CRS(3520), "reference": "center"}, (200_000, 400_000)),
-    ({"crs": 3520, "reference": "axis", "coords": (0.1, 0.9)}, (40_000, 560_000)),
-    ({"crs": 3520, "reference": "data", "coords": (100_000, 300_000)}, (100_000, 300_000)),
-])
+@pytest.mark.parametrize(
+    "rotation, point",
+    [
+        ({"crs": 3520, "reference": "center"}, (200_000, 400_000)),
+        ({"crs": 3520, "reference": "center", "degrees": None}, (200_000, 400_000)),
+        ({"crs": pyproj.CRS(3520), "reference": "center"}, (200_000, 400_000)),
+        ({"crs": 3520, "reference": "axis", "coords": (0.1, 0.9)}, (40_000, 560_000)),
+        ({"crs": 3520, "reference": "data", "coords": (100_000, 300_000)}, (100_000, 300_000)),
+    ],
+)
 def test_points_to_true_north(new_map, drawn_angle, add, rotation, point):
     fig, ax = new_map(**AWAY)
     add(ax, dict(rotation))
     expected = true_north(3520, *point)
-    assert abs(expected) > 1 # otherwise, an arrow pointing straight up would pass
+    assert abs(expected) > 1  # otherwise, an arrow pointing straight up would pass
     assert drawn_angle(fig) == pytest.approx(expected, abs=0.01)
 
+
 @pytest.mark.parametrize("add", METHODS)
-@pytest.mark.parametrize("rotation, expected", [({"degrees": 35}, 35), ({"degrees": -90}, -90), ({"degrees": 0}, 0), ({}, 0)])
+@pytest.mark.parametrize(
+    "rotation, expected", [({"degrees": 35}, 35), ({"degrees": -90}, -90), ({"degrees": 0}, 0), ({}, 0)]
+)
 def test_manual_rotation(new_map, drawn_angle, add, rotation, expected):
     fig, ax = new_map(**AWAY)
     add(ax, rotation)
     assert drawn_angle(fig) == pytest.approx(expected)
+
 
 @pytest.mark.parametrize("add", METHODS)
 def test_degrees_override_the_crs(new_map, drawn_angle, add):
@@ -102,17 +128,23 @@ def test_degrees_override_the_crs(new_map, drawn_angle, add):
         angle = drawn_angle(fig)
     assert angle == pytest.approx(35)
 
-@pytest.mark.parametrize("rotation", [
-    {"crs": 3520},
-    {"reference": "center"},
-    {"crs": 3520, "reference": "axis"},
-    {"degrees": None},
-])
+
+@pytest.mark.parametrize(
+    "rotation",
+    [
+        {"crs": 3520},
+        {"reference": "center"},
+        {"crs": 3520, "reference": "axis"},
+        {"degrees": None},
+    ],
+)
 def test_incomplete_rotation_fails(rotation):
     with pytest.raises(ValueError, match="If degrees is None"):
         NorthArrow(rotation=rotation)
 
+
 ### DRAWING ###
+
 
 @pytest.mark.parametrize("size", ["xs", "sm", "md", "lg", "xl"])
 def test_function_and_class_match(new_map, pixels, size):
@@ -121,6 +153,7 @@ def test_function_and_class_match(new_map, pixels, size):
     fig_class, ax = new_map()
     ax.add_artist(NorthArrow(size=size))
     assert numpy.array_equal(pixels(fig_func), pixels(fig_class))
+
 
 # These aren't visible, so they can't be hidden: False warns, and means the same as None
 # see https://github.com/moss-xyz/matplotlib-map-utils/issues/35
@@ -138,6 +171,7 @@ def test_false_uses_the_defaults(new_map, pixels, component):
     ax.add_artist(arrow)
     assert numpy.array_equal(pixels(fig_default), pixels(fig_false))
     assert numpy.array_equal(pixels(fig_default), pixels(fig_property))
+
 
 def test_drawing_twice_is_stable(new_map, pixels):
     fig, ax = new_map(**AWAY)
