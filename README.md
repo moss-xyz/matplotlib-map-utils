@@ -75,7 +75,7 @@ Finally, the [Package Information page](https://moss-xyz.github.io/matplotlib-ma
 
 ### Support and Contributions
 
-If you notice something is not working as intended or if you'd like to add a feature yourself, I welcome PRs - just be sure to be descriptive as to what you are changing and why, including code examples!
+If you notice something is not working as intended or if you'd like to add a feature yourself, I welcome PRs - see the [contributing guide](CONTRIBUTING.md) for how to get started, and please comment on an issue before you start working on it.
 
 If you are having issues using this script, feel free to leave a post explaining your issue, and I will try and assist, though I have no guaranteed SLAs as this is just a hobby project.
 
