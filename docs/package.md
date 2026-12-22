@@ -46,6 +46,8 @@ Three more projects assisted with the creation of this package:
 
 	- `v4.1.1`: Fixing two bugs: one related to correctly laying out label text when `minor_type` is set to `none` (see [here](https://github.com/moss-xyz/matplotlib-map-utils/issues/20) for details), and another related to missing intellisense autocompletion powered via TypedDicts (which were mistakenly removed during `v4.1.0`).
 
+	- `v4.1.2`: Greatly reduced the time it takes to render a Scale Bar, which was being slowed down by an unnecessary comparison of projections (see [here](https://github.com/moss-xyz/matplotlib-map-utils/issues/22) for details). Also fixed three bugs: `scale_bar()` ignoring its `size` argument (see [here](https://github.com/moss-xyz/matplotlib-map-utils/issues/23)), `inset_usa()` failing when drawing Alaska without Hawaii (see [here](https://github.com/moss-xyz/matplotlib-map-utils/issues/24)), and `dual_bars()` failing when `labels` was not provided.
+
 #### Future Roadmap
 
 With the release of `v3.x`, this project has achieved full coverage of the "main" map elements I think are necessary.

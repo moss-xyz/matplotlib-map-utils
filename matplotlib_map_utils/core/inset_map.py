@@ -888,7 +888,7 @@ def inset_usa(ax, alaska=True, hawaii=True, dc=True, puerto_rico=True, imsize=No
         to_return.append(hax)
     else:
         if alaska == True:
-            aax = inset_map(ax, location="lower_left", imsize=imsize, pad=pad, zorder=zorder, **kwargs)
+            aax = inset_map(ax, location="lower left", imsize=imsize, pad=pad, zorder=zorder, **kwargs)
             to_return.append(aax)
         if hawaii == True:
             hax = inset_map(ax, location="lower left", imsize=imsize, pad=pad, zorder=zorder, **kwargs)

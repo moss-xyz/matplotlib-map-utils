@@ -80,8 +80,17 @@ class ScaleBarPrimaryModel(BaseModel):
     location: Location
     zorder: int
 
+# The non-CRS values accepted for bar["projection"]
+custom_projections = ["px","pixel","pixels","pt","point","points","dx","custom","axis"]
+
+# The string check has to come first: comparing a pyproj.CRS to a string makes pyproj try to parse
+# that string as a CRS, which was ~95% of the scale bar's render time
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/22
+def _is_custom_projection(v):
+    return isinstance(v, str) and v.lower() in custom_projections
+
 def _validate_scalebar_projection(v):
-    if isinstance(v, str) and v.lower() in ["px","pixel","pixels","pt","point","points","dx","custom","axis"]:
+    if _is_custom_projection(v):
         return v.lower()
     return _validate_crs_input(v)
     

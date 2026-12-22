@@ -234,6 +234,7 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     if draw == True and return_aob == True:
         _ = ax.add_artist(
             ScaleBar(
+                size=size,
                 style=style,
                 location=location,
                 bar=bar,
@@ -556,11 +557,15 @@ def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
         bar_settings = {"unit":unit, "max":max, "length":length, "major_div":major_div, "minor_div":minor_div}
         if _style == "ticks":
             bar_settings["tick_loc"] = tick_loc
-        label_settings = {"loc":label_loc}
+        # None and True both mean "use the defaults"; False is passed on as-is, so that scale_bar() decides how to handle it
+        if labels is False:
+            label_settings = False
+        else:
+            label_settings = (labels if isinstance(labels, dict) else {}) | {"loc":label_loc}
         # Creating a bar
         # Because draw is False and return_aob is false, an OffsetImage will be returned
         b = scale_bar(ax, draw=False, size=size, style=style, location="lower left", 
-                      bar=(_bar | bar_settings), units=units, labels=(labels | label_settings), text=text, aob=False, return_aob=False)
+                      bar=(_bar | bar_settings), units=units, labels=label_settings, text=text, aob=False, return_aob=False)
         bars.append(b)
 
     ##### PACKING  #####
@@ -691,7 +696,7 @@ def _config_bar_dim(ax, bar_vertical, bar_projection, bar_unit):
 
 
     # If the user is using one of the custom overrides, we can stop here, basically
-    if bar_projection in ["px","pixel","pixels","pt","point","points","dx","custom","axis"]:
+    if sbt._is_custom_projection(bar_projection):
         # Enforcing an empty units label here
         units_label = ""
         if bar_unit is not None:
@@ -787,7 +792,7 @@ def _config_bar_length(bar_max, bar_length, bar_major_mult, bar_major_div, ax_in
     elif bar_length is not None and bar_length > ax_inches:
         warnings.warn(f"Provided bar length ({bar_length}) is greater than the axis length ({ax_inches} inches); setting bar length to default (25% of axis length).")
         bar_length = 0.25
-    elif bar_projection in ["px","pixel","pixels","pt","point","points","dx","custom","axis"] and bar_length is not None:
+    elif sbt._is_custom_projection(bar_projection) and bar_length is not None:
         warnings.warn(f"Providing a bar length is incompatible with a bar['projection'] value of ${bar_projection}, please use either bar['max'] or bar['major_mult'] instead.")
     elif bar_major_mult is not None and bar_major_div is None:
         warnings.warn(f"bar['major_div'] must be supplied alongside bar['major_mult']. Reverting to default behavior (bar['length'] = 0.25).")
