@@ -51,3 +51,18 @@ jobs:
       - uses: actions/checkout@v6
       - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
       - run: uvx zensical build --clean --strict
+  # The only check that has to pass before merging into main (see the ruleset in the repository's settings),
+  # so that the settings don't need updating whenever the list of jobs above changes
+  all-checks:
+    needs: [lint, test, docs]
+    # Without this the job is skipped when another one fails, and GitHub counts a skipped check as a pass
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "lint, test, docs: $RESULTS"
+          for result in $RESULTS; do
+            [ "$result" = "success" ] || exit 1
+          done

@@ -42,6 +42,8 @@ git diff --stat tests/baseline
 - The tests, on every supported version of Python, on Windows, and with the oldest supported version of each dependency (where the image tests are skipped, as above). If an image test fails, the new images can be downloaded from the bottom of the run's summary page.
 - A build of the documentation.
 
+The last job, `all-checks`, passes only if all of these do. It has to pass before a pull request can be merged, so add any new job to its `needs`.
+
 ## Known bugs
 
 Tests marked `xfail` describe the *correct* behaviour for a bug that hasn't been fixed yet. They are strict: once the bug is fixed the test will fail until the marker is removed, so the fix can't go unnoticed.
