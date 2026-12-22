@@ -24,7 +24,7 @@ from typing import Literal
 # The information contained in our helper scripts (validation and defaults)
 from .. import config
 from ..validation import north_arrow as nat
-from ..validation.shared import _del_keys
+from ..validation.shared import _aob_kwargs, _del_keys
 
 ### CLASSES ###
 
@@ -67,9 +67,10 @@ class NorthArrow(matplotlib.artist.Artist):
         self._shadow = _build(nat.NorthArrowShadowModel, shadow)
 
         # Other properties
-        self._pack = _build(nat.NorthArrowPackModel, pack)
-        self._aob = _build(nat.NorthArrowAobModel, aob)
-        self._rotation = _build(nat.NorthArrowRotationModel, rotation)
+        # These can't be turned off, so False means "use the defaults", the same as None
+        self._pack = _build(nat.NorthArrowPackModel, pack or None)
+        self._aob = _build(nat.NorthArrowAobModel, aob or None)
+        self._rotation = _build(nat.NorthArrowRotationModel, rotation or None)
 
     ## INTERNAL PROPERTIES ##
     # This allows for easy-updating of properties
@@ -162,11 +163,9 @@ class NorthArrow(matplotlib.artist.Artist):
 
     @pack.setter
     def pack(self, val: dict):
-        if val is False: self._pack = False
-        else:
-            data = val.copy() if isinstance(val, dict) else {}
-            data['size'] = self._size
-            self._pack = nat.NorthArrowPackModel.model_validate(data).model_dump()
+        data = val.copy() if isinstance(val, dict) else {}
+        data['size'] = self._size
+        self._pack = nat.NorthArrowPackModel.model_validate(data).model_dump()
     
     # aob
     @property
@@ -175,11 +174,9 @@ class NorthArrow(matplotlib.artist.Artist):
 
     @aob.setter
     def aob(self, val: dict):
-        if val is False: self._aob = False
-        else:
-            data = val.copy() if isinstance(val, dict) else {}
-            data['size'] = self._size
-            self._aob = nat.NorthArrowAobModel.model_validate(data).model_dump()
+        data = val.copy() if isinstance(val, dict) else {}
+        data['size'] = self._size
+        self._aob = nat.NorthArrowAobModel.model_validate(data).model_dump()
     
     # rotation
     @property
@@ -188,11 +185,9 @@ class NorthArrow(matplotlib.artist.Artist):
 
     @rotation.setter
     def rotation(self, val: dict):
-        if val is False: self._rotation = False
-        else:
-            data = val.copy() if isinstance(val, dict) else {}
-            data['size'] = self._size
-            self._rotation = nat.NorthArrowRotationModel.model_validate(data).model_dump()
+        data = val.copy() if isinstance(val, dict) else {}
+        data['size'] = self._size
+        self._rotation = nat.NorthArrowRotationModel.model_validate(data).model_dump()
 
     # zorder
     @property
@@ -267,9 +262,10 @@ def north_arrow(ax, draw=True, size: str=None, location: nat.Location="upper rig
     _fancy = _build(nat.NorthArrowFancyModel, fancy)
     _label = _build(nat.NorthArrowLabelModel, label)
     _shadow = _build(nat.NorthArrowShadowModel, shadow)
-    _pack = _build(nat.NorthArrowPackModel, pack)
-    _aob = _build(nat.NorthArrowAobModel, aob)
-    _rotation = _build(nat.NorthArrowRotationModel, rotation)
+    # These can't be turned off, so False means "use the defaults", the same as None
+    _pack = _build(nat.NorthArrowPackModel, pack or None)
+    _aob = _build(nat.NorthArrowAobModel, aob or None)
+    _rotation = _build(nat.NorthArrowRotationModel, rotation or None)
     
     # First, getting the figure for our axes
     fig = ax.get_figure()
@@ -339,7 +335,7 @@ def north_arrow(ax, draw=True, size: str=None, location: nat.Location="upper rig
     ## CREATING THE OFFSET BOX ##
     # The AnchoredOffsetBox allows us to place the pack_box relative to our axes
     # Note that the position string (upper left, lower right, center, etc.) comes from the location variable
-    aob_box = matplotlib.offsetbox.AnchoredOffsetbox(loc=_location, child=pack_box, **_del_keys(_aob, ["facecolor","edgecolor","alpha"]))
+    aob_box = matplotlib.offsetbox.AnchoredOffsetbox(loc=_location, child=pack_box, **_aob_kwargs(_aob))
     # Also setting the facecolor and transparency of the box
     if _aob["facecolor"] is not None:
         aob_box.patch.set_facecolor(_aob["facecolor"])

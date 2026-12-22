@@ -51,11 +51,8 @@ def draw_detail(ax, **kwargs):
 # The other options are used in both drawings, so only the option being tested is different
 
 # An option with a known bug: the marker has to be removed once it is fixed
-# By default, the bug is that the option is ignored
-def known_bug(value, reason="this option is ignored", raises=AssertionError):
-    return pytest.param(value, marks=pytest.mark.xfail(strict=True, raises=raises, reason=f"known bug: {reason}"))
-
-CONNECTORS = "connectors can't be styled, as indicate_detail() doesn't accept this option"
+def known_bug(value):
+    return pytest.param(value, marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason="known bug: this option is ignored"))
 
 FRAME = {"aob": {"edgecolor": "black"}}
 TICKS = {"style": "ticks"}
@@ -77,7 +74,7 @@ AOB = {
     "alpha": (0.5, {"aob": {"facecolor": "red"}}),
     "pad": 2,
     "borderpad": 2,
-    "prop": known_bug(30, "numbers crash, even though they are valid", raises=TypeError),
+    "prop": 30,
     "frameon": True,
     "bbox_to_anchor": (100, 100),
     "bbox_transform": (matplotlib.transforms.Affine2D().scale(1.5), {"aob": {"bbox_to_anchor": (100, 100)}}),
@@ -120,7 +117,7 @@ OPTIONS = {
     (draw_scale_bar, "labels"): (sbt.ScaleBarLabelsModel, TEXT | {
         "labels": ["a", "b", "c"],
         "format": (".1f", {"bar": {"max": 25, "major_div": 2}}), # 12.5 is the only label that isn't a whole number
-        "format_int": known_bug(False),
+        "format_int": False,
         "style": "first_last",
         "loc": "below",
         "textcolors": ["red", "blue"],
@@ -216,8 +213,8 @@ OPTIONS = {
         "linecolor": "blue",
         "alpha": (0.1, {"facecolor": "blue"}),
         "linewidth": 5,
-        "connector_color": known_bug("red", CONNECTORS, raises=AttributeError),
-        "connector_width": known_bug(5, CONNECTORS, raises=AttributeError),
+        "connector_color": "red",
+        "connector_width": 5,
         "zorder": -1,
     }),
 }
@@ -269,15 +266,15 @@ def test_option_changes_the_drawing(new_map, pixels, function, component, option
     assert difference > 10, f"Changing {option} made no visible difference"
 
 # The size of the text sets the size of the padding
-@pytest.mark.xfail(strict=True, raises=AssertionError, reason="known bug: named sizes are ignored")
 @pytest.mark.parametrize("function", [draw_scale_bar, draw_north_arrow])
 def test_named_prop_changes_the_drawing(new_map, pixels, function):
     images = []
-    for prop in ("small", "large"):
+    for prop in ("xx-small", "small", "large"):
         fig, ax = new_map()
         function(ax, **REQUIRED.get(function, {}), aob={"prop": prop})
         images.append(pixels(fig))
-    assert not numpy.array_equal(*images)
+    assert not numpy.array_equal(images[0], images[1])
+    assert not numpy.array_equal(images[1], images[2])
 
 # If this fails, an option was added without updating OPTIONS
 @pytest.mark.parametrize("model, options", OPTIONS.values(), ids=lambda v: getattr(v, "__name__", ""))

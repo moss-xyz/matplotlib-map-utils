@@ -184,7 +184,7 @@ class InsetMap(matplotlib.artist.Artist):
                         **self._kwargs, **kwargs)
         
         # If data is passed to to_plot, then we plot that on the newly created axis as well
-        for d in self._to_plot:
+        for d in self._to_plot or []:
             if d is not None:
                 if "kwargs" in d.keys():
                     d["data"].plot(ax=iax, **d["kwargs"])
@@ -366,8 +366,8 @@ class DetailIndicator(matplotlib.artist.Artist):
                  linecolor: Any="black",
                  alpha: Any=1,
                  linewidth: Any=1,
-                 connector_color: Any="black",
-                 connector_width: Any=1,
+                 connector_color: Any=None,
+                 connector_width: Any=None,
                  zorder: int=99,
                  **kwargs):
         # Starting up the object with the base properties of a matplotlib Artist
@@ -378,10 +378,10 @@ class DetailIndicator(matplotlib.artist.Artist):
         self._straighten = TypeAdapter(imt.InsetMapExtentModel.model_fields['straighten'].annotation).validate_python(straighten)
         self._pad = TypeAdapter(imt.InsetMapExtentModel.model_fields['pad'].annotation).validate_python(pad)
         self._plot = TypeAdapter(imt.InsetMapExtentModel.model_fields['plot'].annotation).validate_python(plot)
-        self._facecolor = TypeAdapter(imt.InsetMapDetailModel.model_fields['facecolor'].annotation).validate_python(facecolor)
-        self._linecolor = TypeAdapter(imt.InsetMapDetailModel.model_fields['linecolor'].annotation).validate_python(linecolor)
-        self._alpha = TypeAdapter(imt.InsetMapDetailModel.model_fields['alpha'].annotation).validate_python(alpha)
-        self._linewidth = TypeAdapter(imt.InsetMapDetailModel.model_fields['linewidth'].annotation).validate_python(linewidth)
+        self._facecolor = TypeAdapter(imt.InsetMapExtentModel.model_fields['facecolor'].annotation).validate_python(facecolor)
+        self._linecolor = TypeAdapter(imt.InsetMapExtentModel.model_fields['linecolor'].annotation).validate_python(linecolor)
+        self._alpha = TypeAdapter(imt.InsetMapExtentModel.model_fields['alpha'].annotation).validate_python(alpha)
+        self._linewidth = TypeAdapter(imt.InsetMapExtentModel.model_fields['linewidth'].annotation).validate_python(linewidth)
         self._connector_color = TypeAdapter(imt.InsetMapDetailModel.model_fields['connector_color'].annotation).validate_python(connector_color)
         self._connector_width = TypeAdapter(imt.InsetMapDetailModel.model_fields['connector_width'].annotation).validate_python(connector_width)
         self._zorder = TypeAdapter(imt.InsetMapDetailModel.model_fields['zorder'].annotation).validate_python(zorder)
@@ -437,7 +437,7 @@ class DetailIndicator(matplotlib.artist.Artist):
 
     @facecolor.setter
     def facecolor(self, val):
-        self._facecolor = TypeAdapter(imt.InsetMapDetailModel.model_fields['facecolor'].annotation).validate_python(val)
+        self._facecolor = TypeAdapter(imt.InsetMapExtentModel.model_fields['facecolor'].annotation).validate_python(val)
 
     # linecolor
     @property
@@ -446,7 +446,7 @@ class DetailIndicator(matplotlib.artist.Artist):
 
     @linecolor.setter
     def linecolor(self, val):
-        self._linecolor = TypeAdapter(imt.InsetMapDetailModel.model_fields['linecolor'].annotation).validate_python(val)
+        self._linecolor = TypeAdapter(imt.InsetMapExtentModel.model_fields['linecolor'].annotation).validate_python(val)
 
     # alpha
     @property
@@ -455,7 +455,7 @@ class DetailIndicator(matplotlib.artist.Artist):
 
     @alpha.setter
     def alpha(self, val):
-        self._alpha = TypeAdapter(imt.InsetMapDetailModel.model_fields['alpha'].annotation).validate_python(val)
+        self._alpha = TypeAdapter(imt.InsetMapExtentModel.model_fields['alpha'].annotation).validate_python(val)
 
     # linewidth
     @property
@@ -729,12 +729,13 @@ def indicate_extent(pax: matplotlib.axes.Axes,
     if straighten == True:
         extent_shape = shapely.envelope(extent_shape)
   
+    # Creating the patch, even if it isn't plotted, as it can also be returned
+    # Note that the alpha ONLY applies to the facecolor!
+    extent_patch = matplotlib.patches.Polygon(list(extent_shape.exterior.coords), transform=pax.transData,
+                                              facecolor=matplotlib.colors.to_rgba(facecolor, alpha=alpha), 
+                                              edgecolor=linecolor, linewidth=linewidth, zorder=zorder, **kwargs)
     # Plotting, if desired
     if plot == True:
-        # Note that the alpha ONLY applies to the facecolor!
-        extent_patch = matplotlib.patches.Polygon(list(extent_shape.exterior.coords), transform=pax.transData,
-                                                  facecolor=matplotlib.colors.to_rgba(facecolor, alpha=alpha), 
-                                                  edgecolor=linecolor, linewidth=linewidth, zorder=zorder, **kwargs)
         pax.add_artist(extent_patch)
 
     # Deciding what we need to return
@@ -768,6 +769,8 @@ def indicate_detail(pax: matplotlib.axes.Axes,
                     linecolor: Any="black",
                     linewidth: Any=1,
                     zorder: int=99,
+                    connector_color: Any=None,
+                    connector_width: Any=None,
                     **kwargs):
     
     fig = pax.get_figure()
@@ -787,7 +790,11 @@ def indicate_detail(pax: matplotlib.axes.Axes,
     linecolor = extent_model.linecolor
     linewidth = extent_model.linewidth
     zorder = extent_model.zorder
-    to_return = TypeAdapter(imt.InsetMapDetailModel.model_fields['to_return'].annotation).validate_python(to_return)
+    detail_model = imt.InsetMapDetailModel(to_return=to_return, connector_color=connector_color, connector_width=connector_width, zorder=zorder)
+    to_return = detail_model.to_return
+    # Unless they are styled separately, the connectors match the box around the extent
+    connector_color = detail_model.connector_color if detail_model.connector_color is not None else linecolor
+    connector_width = detail_model.connector_width if detail_model.connector_width is not None else linewidth
 
     # Drawing the extent indicator on the main map
     # Setting to_return="ax" gets us the corners of the patch in pax.transAxes coordinates
@@ -850,7 +857,7 @@ def indicate_detail(pax: matplotlib.axes.Axes,
         for c in connections:
             # This is listed as [extent_x, inset_x], [extent_y, inset_y]
             pax.plot([c[0][0], c[1][0]], [c[0][1], c[1][1]], 
-                    color=linecolor, linewidth=linewidth, transform=pax.transAxes, zorder=zorder+1)
+                    color=connector_color, linewidth=connector_width, transform=pax.transAxes, zorder=zorder+1)
         
         # Also updating the linewidth and color of the inset map itself, to match
         iax.spines[:].set_linewidth(linewidth*1.2) # making this slightly thicker

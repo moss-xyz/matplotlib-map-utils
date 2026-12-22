@@ -29,7 +29,7 @@ from typing import Literal
 # The information contained in our helper scripts (validation and defaults)
 from .. import config
 from ..validation import scale_bar as sbt
-from ..validation.shared import _del_keys
+from ..validation.shared import _aob_kwargs
 ### CLASSES ###
 
 class ScaleBar(matplotlib.artist.Artist):
@@ -49,7 +49,7 @@ class ScaleBar(matplotlib.artist.Artist):
         
         # If a dictionary is passed to any of the elements, validate that it is "correct", and then store the information
         # Note that we also merge the provided dict with the default style dict, so no keys are missing
-        # If a specific component is not desired, it should be set to False during initialization
+        # Every component is needed to make a scale bar, so None, True, and False all mean "use the defaults"
 
         ##### VALIDATING #####
         self._size = size if size is not None else config.DEFAULT_SIZE
@@ -62,7 +62,6 @@ class ScaleBar(matplotlib.artist.Artist):
         # This validation is dependent on the type of bar we are constructing
         # So we modify the validation dictionary to remove the keys that are not relevant (throwing a warning if they exist in the input)
         def _build(model, input_val, extra=None):
-            if input_val is False: return False
             data = input_val.copy() if isinstance(input_val, dict) else {}
             data['size'] = self._size
             if extra is not None:
@@ -116,11 +115,9 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @bar.setter
     def bar(self, val: dict):
-        if val is False: self._bar = False
-        else:
-            data = val.copy() if isinstance(val, dict) else {}
-            data['size'] = self._size
-            self._bar = sbt.ScaleBarBarModel(**data).model_dump()
+        data = val.copy() if isinstance(val, dict) else {}
+        data['size'] = self._size
+        self._bar = sbt.ScaleBarBarModel(**data).model_dump()
     
     # units
     @property
@@ -129,13 +126,11 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @units.setter
     def units(self, val: dict):
-        if val is False: self._units = False
-        else:
-            data = val.copy() if isinstance(val, dict) else {}
-            data['size'] = self._size
-            if isinstance(self._text, dict):
-                data['text'] = self._text
-            self._units = sbt.ScaleBarUnitsModel(**data).model_dump()
+        data = val.copy() if isinstance(val, dict) else {}
+        data['size'] = self._size
+        if isinstance(self._text, dict):
+            data['text'] = self._text
+        self._units = sbt.ScaleBarUnitsModel(**data).model_dump()
     
     # labels
     @property
@@ -144,13 +139,11 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @labels.setter
     def labels(self, val: dict):
-        if val is False: self._labels = False
-        else:
-            data = val.copy() if isinstance(val, dict) else {}
-            data['size'] = self._size
-            if isinstance(self._text, dict):
-                data['text'] = self._text
-            self._labels = sbt.ScaleBarLabelsModel(**data).model_dump()
+        data = val.copy() if isinstance(val, dict) else {}
+        data['size'] = self._size
+        if isinstance(self._text, dict):
+            data['text'] = self._text
+        self._labels = sbt.ScaleBarLabelsModel(**data).model_dump()
     
     # text
     @property
@@ -159,11 +152,9 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @text.setter
     def text(self, val: dict):
-        if val is False: self._text = False
-        else:
-            data = val.copy() if isinstance(val, dict) else {}
-            data['size'] = self._size
-            self._text = sbt.ScaleBarTextModel(**data).model_dump()
+        data = val.copy() if isinstance(val, dict) else {}
+        data['size'] = self._size
+        self._text = sbt.ScaleBarTextModel(**data).model_dump()
     
     # aob
     @property
@@ -172,11 +163,9 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @aob.setter
     def aob(self, val: dict):
-        if val is False: self._aob = False
-        else:
-            data = val.copy() if isinstance(val, dict) else {}
-            data['size'] = self._size
-            self._aob = sbt.ScaleBarAobModel(**data).model_dump()
+        data = val.copy() if isinstance(val, dict) else {}
+        data['size'] = self._size
+        self._aob = sbt.ScaleBarAobModel(**data).model_dump()
     
     # zorder
     @property
@@ -257,9 +246,8 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     # This works the same as it does with the ScaleBar object(s)
     # If a dictionary is passed to any of the elements, first validate that it is "correct"
     # Note that we also merge the provided dict with the default style dict, so no keys are missing
-    # If a specific component is not desired, it should be set to False in the function call
+    # Every component is needed to make a scale bar, so None, True, and False all mean "use the defaults"
     def _build(model, input_val, extra=None):
-        if input_val is False: return False
         data = input_val.copy() if isinstance(input_val, dict) else {}
         data['size'] = _size
         if extra is not None:
@@ -493,7 +481,7 @@ def scale_bar(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
         return offset_img
 
     # Then the offset image is placed in an AnchoredOffsetBox
-    aob_img = matplotlib.offsetbox.AnchoredOffsetbox(loc=_location, child=offset_img, **_del_keys(_aob, ["facecolor","edgecolor","alpha"]))
+    aob_img = matplotlib.offsetbox.AnchoredOffsetbox(loc=_location, child=offset_img, **_aob_kwargs(_aob))
     # Also setting the facecolor and transparency of the box
     if _aob["facecolor"] is not None:
         aob_img.patch.set_facecolor(_aob["facecolor"])
@@ -538,7 +526,6 @@ def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
     _size = size if size is not None else config.DEFAULT_SIZE
     
     def _build(model, input_val):
-        if input_val is False: return False
         data = input_val.copy() if isinstance(input_val, dict) else {}
         data['size'] = _size
         return model(**data).model_dump()
@@ -557,11 +544,8 @@ def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
         bar_settings = {"unit":unit, "max":max, "length":length, "major_div":major_div, "minor_div":minor_div}
         if _style == "ticks":
             bar_settings["tick_loc"] = tick_loc
-        # None and True both mean "use the defaults"; False is passed on as-is, so that scale_bar() decides how to handle it
-        if labels is False:
-            label_settings = False
-        else:
-            label_settings = (labels if isinstance(labels, dict) else {}) | {"loc":label_loc}
+        # None, True, and False all mean "use the defaults", but the location still needs to be set
+        label_settings = (labels if isinstance(labels, dict) else {}) | {"loc":label_loc}
         # Creating a bar
         # Because draw is False and return_aob is false, an OffsetImage will be returned
         b = scale_bar(ax, draw=False, size=size, style=style, location="lower left", 
@@ -583,7 +567,7 @@ def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
 
     ##### NUDGING #####
     # Placing the packer in the AOB first off
-    aob_pack = matplotlib.offsetbox.AnchoredOffsetbox(loc=_location, child=pack, **_del_keys(_aob, ["facecolor","edgecolor","alpha"]))
+    aob_pack = matplotlib.offsetbox.AnchoredOffsetbox(loc=_location, child=pack, **_aob_kwargs(_aob))
     # Finding if and how much we need to nudge either image
     aob_pack = _align_dual(ax, aob_pack, bar_vertical, _bar["reverse"])
     
@@ -621,7 +605,7 @@ def dual_bars(ax, draw=True, size: str=None, style: sbt.ScaleBarStyle="boxes",
 
 #
 
-# _del_keys is imported from validation.shared
+# _aob_kwargs is imported from validation.shared
 
 # This function handles the configuration steps 
 # (i.e. calculating the length of the bar, its divisions, etc.)
@@ -796,6 +780,9 @@ def _config_bar_length(bar_max, bar_length, bar_major_mult, bar_major_div, ax_in
         warnings.warn(f"Providing a bar length is incompatible with a bar['projection'] value of ${bar_projection}, please use either bar['max'] or bar['major_mult'] instead.")
     elif bar_major_mult is not None and bar_major_div is None:
         warnings.warn(f"bar['major_div'] must be supplied alongside bar['major_mult']. Reverting to default behavior (bar['length'] = 0.25).")
+        bar_length = 0.25
+    elif bar_major_div is not None and bar_max is None and bar_length is None and bar_major_mult is None:
+        warnings.warn(f"bar['major_div'] must be supplied alongside either bar['max'] or bar['major_mult']. Reverting to default behavior (bar['length'] = 0.25).")
         bar_length = 0.25
     
     # Then, seeing if we need to use the default behavior (if everything is none)
@@ -1059,7 +1046,7 @@ def _format_numeric(val, fmt, integer_override=True):
         return val
     # If the format is a string, we return a function that formats the string as desired
     else:
-        if integer_override == True and type(val) == int or (type(val) == float and val % 1 == 0):
+        if integer_override == True and (type(val) == int or (type(val) == float and val % 1 == 0)):
             return f"{int(val)}"
         else:
             return f"{val:{fmt}}"

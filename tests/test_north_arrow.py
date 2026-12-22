@@ -122,6 +122,21 @@ def test_function_and_class_match(new_map, pixels, size):
     ax.add_artist(NorthArrow(size=size))
     assert numpy.array_equal(pixels(fig_func), pixels(fig_class))
 
+# These aren't visible, so they can't be hidden: False means the same as None
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/35
+@pytest.mark.parametrize("component", ["pack", "aob", "rotation"])
+def test_false_uses_the_defaults(new_map, pixels, component):
+    fig_default, ax = new_map()
+    north_arrow(ax)
+    fig_false, ax = new_map()
+    north_arrow(ax, **{component: False})
+    fig_property, ax = new_map()
+    arrow = NorthArrow()
+    setattr(arrow, component, False)
+    ax.add_artist(arrow)
+    assert numpy.array_equal(pixels(fig_default), pixels(fig_false))
+    assert numpy.array_equal(pixels(fig_default), pixels(fig_property))
+
 def test_drawing_twice_is_stable(new_map, pixels):
     fig, ax = new_map(**AWAY)
     north_arrow(ax, rotation={"crs": 3520, "reference": "center"})

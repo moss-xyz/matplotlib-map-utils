@@ -23,6 +23,14 @@ beas = Literal["Far West", "Great Lakes", "Mideast", "New England", "Plains",
 
 returns = Literal["fips","name","abbr","object","dict"]
 
+# Each filter accepts either a single option or a list of them
+# These have to be defined outside of the class: inside of it, "regions" and "divisions" refer to
+# the properties with the same name instead, which made the class fail to import on Python 3.10
+_region_filter = Union[regions, List[regions]]
+_division_filter = Union[divisions, List[divisions]]
+_omb_filter = Union[ombs, List[ombs]]
+_bea_filter = Union[beas, List[beas]]
+
 class USA:
     # No arguments need to pass on initialization really
     def __init__(self):
@@ -98,10 +106,10 @@ class USA:
                state: bool | None=None, 
                contiguous: bool | None=None, 
                territory: bool | None=None, 
-               region: Union[regions, List[regions]]=None, 
-               division: Union[divisions, List[divisions]]=None, 
-               omb: Union[ombs, List[ombs]]=None,
-               bea: Union[beas, List[beas]]=None,
+               region: _region_filter=None, 
+               division: _division_filter=None, 
+               omb: _omb_filter=None,
+               bea: _bea_filter=None,
                to_return: Union[returns, List[returns]]="fips"):
         
         # Getting a copy of our jurisdictions, which will be filtered each time
@@ -272,16 +280,16 @@ class USA:
         return self._process_return(filtered, to_return)
     
     # Iterations for each categorical filter based on their respective inputs
-    def filter_region(self, region: Union[regions, List[regions]], to_filter=None, to_return="fips"):
+    def filter_region(self, region: _region_filter, to_filter=None, to_return="fips"):
         return self._filter_categorical(region, "region", to_filter, to_return)
     
-    def filter_division(self, division: Union[divisions, List[divisions]], to_filter=None, to_return="fips"):
+    def filter_division(self, division: _division_filter, to_filter=None, to_return="fips"):
         return self._filter_categorical(division, "division", to_filter, to_return)
     
-    def filter_omb(self, omb: Union[ombs, List[ombs]], to_filter=None, to_return="fips"):
+    def filter_omb(self, omb: _omb_filter, to_filter=None, to_return="fips"):
         return self._filter_categorical(omb, "omb", to_filter, to_return)
     
-    def filter_bea(self, bea: Union[beas, List[beas]], to_filter=None, to_return="fips"):
+    def filter_bea(self, bea: _bea_filter, to_filter=None, to_return="fips"):
         return self._filter_categorical(bea, "bea", to_filter, to_return)
 
     # Function that processes the returning of a filtered jurisdiction

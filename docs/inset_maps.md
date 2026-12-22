@@ -91,7 +91,7 @@ contiguous.plot(ax=ax)
 # Creating an InsetMap object that we want to place in the lower-right corner of the axis, 
 # Note that here, we do not specify the "parent" axis (ax)
 # Note that we also tell it what data we are going to want to plot there, but this is optional!
-im = InsetMap("lower left", imsize=0.8, pad=0.1, to_plot={"data":hawaii}, xticks=[], yticks=[])
+im = InsetMap(location="lower left", imsize=0.8, pad=0.1, to_plot={"data":hawaii}, xticks=[], yticks=[])
 # The InsetMap can then be added using create()
 # Note that this is DIFFERENT than NorthArrow and ScaleBar objects, which rely on add_artist()!
 iax = im.create(ax)
@@ -255,7 +255,7 @@ _Each_ dictionary in the list must follow this form:
 # One common use-case for this would be displaying a map of the US as you plot multiple individual US states
 
 # Defining the inset map
-im = InsetMap("lower left", imsize=0.8, pad=0.05, xticks=[], yticks=[], 
+im = InsetMap(location="lower left", imsize=0.8, pad=0.05, xticks=[], yticks=[], 
 							to_plot=[{"data":contiguous, "kwargs":{"facecolor":"red"}}])
 
 # Creating 1x3 subplots
@@ -411,7 +411,7 @@ Extent indicators can be used to show the extent of one axis on another. This is
 
 ```python
 # Defining the inset map
-im = InsetMap("upper right", imsize=1, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":contiguous}])
+im = InsetMap(location="upper right", imsize=1, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":contiguous}])
 
 # Creating a plot of Georgia
 fig, ax = new_map(1,1, figsize=(5,5))
@@ -481,7 +481,7 @@ In all of the examples above, the extent indicator was plotted _on the inset map
 
 ```python
 # Defining the inset map, which will be of Washington, DC (!)
-im = InsetMap("lower right", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":washington_dc}])
+im = InsetMap(location="lower right", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":washington_dc}])
 
 # Creating a plot of the contiguous US
 fig, ax = new_map(1,1, figsize=(5,5))
@@ -501,7 +501,7 @@ However, usually in such circumstances you want to *connect the extent indicator
 
 ```python
 # The code below is the same, except for the very last function
-im = InsetMap("lower right", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":washington_dc}])
+im = InsetMap(location="lower right", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":washington_dc}])
 
 fig, ax = new_map(1,1, figsize=(5,5))
 contiguous.plot(ax=ax)
@@ -528,12 +528,14 @@ Both the function and class work by *creating an extent indicator first*, then c
 
 `straighten`, `pad`, `plot`, `facecolor`, `alpha`, and `kwargs` all work the same as for an extent indicator.
 
-The three different variables are:
+The variables that are different are:
 
 | Attribute | Description | Accepts |
 | :--- | :--- | :--- |
 | `linecolor` | The linecolor of the indicator box (i.e. of the edge), as well as the connection lines *and* the lines drawn around the inset map - this is because, in testing, I found that the design of the indicator was drastically improved by having it all match. | Any `matplotlib` color; default is `black` (not red!) |
 | `linewidth` | The width of the edges of the box, as well as the width of the edges of the lines drawn around the inset map. The connector lines will be 80% of this width, as determined by ad hoc testing. | Any positive integer; default is 1 |
+| `connector_color` | (new as of `v4.1.4`) The color of the connection lines, if you want it to be different from `linecolor`. | Any `matplotlib` color; default is `None`, which matches `linecolor` |
+| `connector_width` | (new as of `v4.1.4`) The width of the connection lines, if you want it to be different from `linewidth`. | Any positive number; default is `None`, which matches `linewidth` |
 | `zorder` | (new as of `v3.1.0`) The zorder of the extent indicator patch _drawn on the primary (parent) axis_, which can be used to bring the artist forward / place it behind other axis artists. The lines connect the extent indicator to the extent patch will have a zorder one higher than this value, and the border/frame of the inset map will have a zorder two higher, just to make everything "look good". | Any number; default value is 99 |
 
 ??? note "DetailIndicator Objects"
@@ -541,7 +543,7 @@ The three different variables are:
 
 ```python
 # Setting up an inset map
-im = InsetMap("lower left", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":states.query("NAME=='Georgia'")}])
+im = InsetMap(location="lower left", imsize=0.5, pad=0.05, xticks=[], yticks=[], to_plot=[{"data":states.query("NAME=='Georgia'")}])
 
 # What will be changed for each extent indicator
 modifications = [

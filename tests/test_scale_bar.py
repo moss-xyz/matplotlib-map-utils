@@ -93,13 +93,24 @@ def test_dual_bars_without_labels(new_map, pixels, kwargs):
     dual_bars(ax, bar=BAR, labels={})
     assert numpy.array_equal(pixels(fig), pixels(fig_empty))
 
-# These worked in v4.0.0
-@pytest.mark.xfail(strict=True, raises=AttributeError, reason="known bug: False is accepted, but crashes when drawn")
+# Every component is needed to make a scale bar, so False can't hide them: it means the same as None
+# From v4.1.0 to v4.1.3 these crashed, see https://github.com/moss-xyz/matplotlib-map-utils/issues/35
+@pytest.mark.parametrize("function", [scale_bar, dual_bars])
 @pytest.mark.parametrize("component", ["units", "labels", "text", "aob"])
-def test_components_can_be_turned_off(new_map, pixels, component):
-    fig, ax = new_map()
-    scale_bar(ax, bar=BAR, **{component: False})
-    pixels(fig)
+def test_false_uses_the_defaults(new_map, pixels, function, component):
+    fig_default, ax = new_map()
+    function(ax, bar=BAR)
+    fig_false, ax = new_map()
+    function(ax, bar=BAR, **{component: False})
+    assert numpy.array_equal(pixels(fig_default), pixels(fig_false))
+
+@pytest.mark.parametrize("component", ["units", "labels", "text", "aob"])
+def test_setting_false_resets_to_the_defaults(component):
+    bar = ScaleBar(bar=BAR, **{component: {"pad": 3} if component != "text" else {"fontsize": 30}})
+    default = getattr(ScaleBar(bar=BAR), component)
+    assert getattr(bar, component) != default
+    setattr(bar, component, False)
+    assert getattr(bar, component) == default
 
 def test_invalid_projection():
     with pytest.raises(ValueError, match="Invalid CRS"):
@@ -122,14 +133,15 @@ def test_major_mult_matches_max(new_map):
     assert config_bar(ax, major_mult=50, major_div=2)[:2] == pytest.approx(config_bar(ax, max=100, major_div=2)[:2])
 
 # The documentation says that neither does anything on its own
-@pytest.mark.filterwarnings("ignore")
 @pytest.mark.parametrize("option", [
-    pytest.param("major_div", marks=pytest.mark.xfail(strict=True, raises=TypeError, reason="known bug: major_div crashes without max or major_mult")),
+    "major_div",
     "major_mult",
 ])
 def test_major_options_alone_are_ignored(new_map, option):
     _, ax = new_map()
-    assert config_bar(ax, **{option: 3})[:3] == config_bar(ax)[:3]
+    with pytest.warns(UserWarning, match="must be supplied alongside"):
+        bar = config_bar(ax, **{option: 3})
+    assert bar == config_bar(ax)
 
 def test_vertical_bars_use_the_height(new_map):
     # Twice as many kilometres per inch going up as going across
@@ -181,6 +193,10 @@ def test_segment_custom_labels():
 def test_segment_widths_are_in_points():
     segments = _config_seg(100, 1, 2, 2, "all", "major", None, ".2f", True)
     assert [s["width"] for s in segments] == [36] * 5
+
+def test_format_int():
+    segments = _config_seg(100, 1, 2, 1, "none", "major", None, ".2f", False)
+    assert [s["label"] for s in segments] == ["0.00", "50.00", "100.00"]
 
 ### HELPERS ###
 

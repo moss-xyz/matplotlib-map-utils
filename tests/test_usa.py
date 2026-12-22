@@ -1,13 +1,9 @@
-import sys
-
 import pytest
 
-pytestmark = pytest.mark.xfail(sys.version_info < (3, 11), strict=True, raises=TypeError, reason="known bug: USA can't be imported on Python 3.10")
+from matplotlib_map_utils.utils import USA
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def usa():
-    # Imported here so that the bug above only affects these tests
-    from matplotlib_map_utils.utils import USA
     return USA()
 
 def test_counts(usa):

@@ -50,6 +50,18 @@ Three more projects assisted with the creation of this package:
 
 	- `v4.1.3`: Fixed a bug, introduced in `v4.1.0`, that led to a North Arrow always pointing straight up when its `rotation` was meant to be calculated from a `crs`. **If you used this feature with `v4.1.0` to `v4.1.2`, please check the direction of the arrow on your maps**; arrows with a manual `degrees` value were not affected. As part of this, incomplete `rotation` settings (such as a `crs` without a `reference`) will raise an error again, instead of being ignored.
 
+	- `v4.1.4`: Fixed nine bugs, most of which were found while building a test suite for the package:
+
+		- **Scale Bar and North Arrow**: passing `False` for `units`, `labels`, `text`, `aob`, `pack`, or `rotation` no longer crashes, and uses the default values instead ([#35](https://github.com/moss-xyz/matplotlib-map-utils/issues/35)). The `prop` setting of `aob` now accepts any font size: numbers used to crash, and most named sizes were ignored ([#36](https://github.com/moss-xyz/matplotlib-map-utils/issues/36)).
+
+		- **Scale Bar**: setting `major_div` on its own no longer crashes ([#37](https://github.com/moss-xyz/matplotlib-map-utils/issues/37)), and `format_int=False` now applies to whole numbers ([#38](https://github.com/moss-xyz/matplotlib-map-utils/issues/38)).
+
+		- **Inset Map**: `DetailIndicator` objects can be created again, and their connection lines can be styled with `connector_color` and `connector_width`, which `indicate_detail()` now accepts as well ([#39](https://github.com/moss-xyz/matplotlib-map-utils/issues/39)). `InsetMap` no longer requires `to_plot` ([#40](https://github.com/moss-xyz/matplotlib-map-utils/issues/40)), `indicate_extent()` can return a patch without plotting it ([#43](https://github.com/moss-xyz/matplotlib-map-utils/issues/43)), and the examples in the documentation now place each inset map in the right location ([#41](https://github.com/moss-xyz/matplotlib-map-utils/issues/41)).
+
+		- **Utils**: `USA` can be imported on Python 3.10 ([#42](https://github.com/moss-xyz/matplotlib-map-utils/issues/42)).
+
+		- *If you were already using `format_int=False`, or a named size for `prop`, your maps may look slightly different, as these settings now take effect.*
+
 #### Future Roadmap
 
 With the release of `v3.x`, this project has achieved full coverage of the "main" map elements I think are necessary.

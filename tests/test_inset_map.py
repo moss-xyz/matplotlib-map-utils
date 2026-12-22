@@ -68,10 +68,9 @@ def test_class_matches_function(new_map):
     from_class = InsetMap(location="upper left", imsize=(1, 2), pad=0.3, to_plot=[]).create(ax)
     assert inches(fig, ax, from_class) == pytest.approx(inches(fig, ax, from_function))
 
-@pytest.mark.xfail(strict=True, raises=TypeError, reason="known bug: InsetMap.create() fails unless to_plot is provided")
 def test_class_without_to_plot(new_map):
     _, ax = new_map(**SQUARE)
-    InsetMap(imsize=1).create(ax)
+    assert InsetMap(imsize=1).create(ax) in ax.child_axes
 
 # see https://github.com/moss-xyz/matplotlib-map-utils/issues/24
 @pytest.mark.parametrize("shown", ["alaska", "hawaii", "dc", "puerto_rico"])
@@ -114,12 +113,13 @@ def test_extent_returns_axis_and_figure_corners(new_map):
     in_figure = numpy.array(indicate_extent(ax, iax, 3857, 3857, pad=0, to_return="fig"))
     assert in_figure == pytest.approx(corners * 0.96 + 0.02)
 
-@pytest.mark.parametrize("plot", [True, pytest.param(False, marks=pytest.mark.xfail(
-    strict=True, raises=UnboundLocalError, reason="known bug: the patch is only created if it is plotted"))])
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/43
+@pytest.mark.parametrize("plot", [True, False])
 def test_extent_returns_patch(new_map, plot):
     _, ax, iax = map_with_inset(new_map, center=(0.8, 0.2), zoom=(0.4, 0.6))
     patch = indicate_extent(ax, iax, 3857, 3857, pad=0, plot=plot, to_return="patch")
     assert patch.get_xy().min(axis=0) == pytest.approx((350_000, 550_000))
+    assert (patch in ax.get_children()) == plot
 
 def test_detail_connectors_and_lines_are_the_same(new_map):
     _, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
@@ -156,8 +156,25 @@ def test_detail_lines_avoid_the_boxes(new_map, center, zoom):
             assert line.distance(box) == pytest.approx(0, abs=1e-6) # the line has to reach the box...
             assert line.intersection(box.buffer(-1e-6)).is_empty # ...without going inside of it
 
-@pytest.mark.xfail(strict=True, raises=KeyError, reason="known bug: DetailIndicator can't be created")
-def test_detail_indicator_class(new_map):
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/39
+@pytest.mark.parametrize("options", [
+    {},
+    {"linecolor": "red", "linewidth": 3}, # the connectors have to follow these...
+    {"linecolor": "red", "linewidth": 3, "connector_color": "blue", "connector_width": 1}, # ...unless they have their own
+])
+def test_detail_indicator_class_matches_function(new_map, pixels, options):
+    fig_func, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
+    indicate_detail(ax, iax, 3857, 3857, **options)
+    fig_class, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
+    DetailIndicator(**options).create(ax, iax, 3857, 3857)
+    assert numpy.array_equal(pixels(fig_func), pixels(fig_class))
+
+@pytest.mark.parametrize("options, color, width", [
+    ({}, "black", 1),
+    ({"linecolor": "red", "linewidth": 3}, "red", 3),
+    ({"linecolor": "red", "linewidth": 3, "connector_color": "blue", "connector_width": 0}, "blue", 0),
+])
+def test_connectors_match_the_box_by_default(new_map, options, color, width):
     _, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
-    from_class = DetailIndicator(to_return="lines").create(ax, iax, 3857, 3857)
-    assert numpy.allclose(from_class, indicate_detail(ax, iax, 3857, 3857, to_return="lines"))
+    indicate_detail(ax, iax, 3857, 3857, **options)
+    assert [(line.get_color(), line.get_linewidth()) for line in ax.lines] == [(color, width)] * 2
