@@ -6,7 +6,7 @@
 ### IMPORTING PACKAGES ###
 
 # Pydantic type validation
-from typing import Annotated, Any, List, Optional, Tuple, TypedDict, Union
+from typing import Annotated, Any, List, Optional, Tuple, Union
 
 from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
@@ -29,6 +29,13 @@ from .shared import (
     UnitsLoc,
     _get_size_key,
     _validate_crs_input,
+)
+from .typed_dicts import (
+    ScaleBarAobDict,
+    ScaleBarBarDict,
+    ScaleBarLabelsDict,
+    ScaleBarTextDict,
+    ScaleBarUnitsDict,
 )
 
 ### ALL ###
@@ -342,96 +349,3 @@ class ScaleBarAobModel(BaseModel):
         size = data.pop("size", config.DEFAULT_SIZE)
         defaults = sbd._DEFAULTS_SB[_get_size_key(size)][4]
         return defaults | data
-
-
-### TYPED DICTS ###
-# These mirror the user-facing fields of the models above, purely for editor
-# intellisense (key + value autocomplete inside dict literals). They are never
-# instantiated or validated at runtime - the plain dicts users pass still flow
-# through the pydantic models above. total=False marks every key optional, since
-# users supply partial configs. Literal-typed fields reuse the shared aliases so
-# their allowed values stay in lockstep with the models.
-
-
-class ScaleBarBarDict(TypedDict, total=False):
-    projection: Any
-    unit: BarUnit
-    rotation: float | int
-    max: float | int
-    length: float | int
-    height: float | int
-    reverse: bool
-    major_div: int
-    minor_div: int
-    minor_frac: float | int
-    minor_type: MinorType
-    major_mult: float | int
-    facecolors: Any
-    edgecolors: Any
-    edgewidth: float | int
-    tick_loc: TickLoc
-    basecolors: Any
-    tickcolors: Any
-    tickwidth: float | int
-    interpolation: str
-    dpi_cor: bool
-    resample: bool
-    raster_dpi: float | int
-    raster_dpi_scale: float | int
-
-
-class ScaleBarLabelsDict(TypedDict, total=False):
-    labels: list | tuple
-    format: str
-    format_int: bool
-    style: LabelStyle
-    loc: LabelsLoc
-    fontsize: float | int | str
-    textcolors: Any
-    fontfamily: FontFamily
-    fontstyle: FontStyle
-    fontweight: FontWeight
-    stroke_width: float | int
-    stroke_color: Any
-    rotation: float | int
-    rotation_mode: RotationMode
-    sep: float | int
-
-
-class ScaleBarUnitsDict(TypedDict, total=False):
-    label: str
-    loc: UnitsLoc
-    fontsize: float | int | str
-    textcolor: Any
-    fontfamily: FontFamily
-    fontstyle: FontStyle
-    fontweight: FontWeight
-    stroke_width: float | int
-    stroke_color: Any
-    rotation: float | int
-    rotation_mode: RotationMode
-    sep: float | int
-
-
-class ScaleBarTextDict(TypedDict, total=False):
-    fontsize: float | int | str
-    textcolor: Any
-    fontfamily: FontFamily
-    fontstyle: FontStyle
-    fontweight: FontWeight
-    stroke_width: float | int
-    stroke_color: Any
-    rotation: float | int
-    rotation_mode: RotationMode
-
-
-class ScaleBarAobDict(TypedDict, total=False):
-    facecolor: Any
-    edgecolor: Any
-    alpha: float | int
-    pad: float | int
-    borderpad: float | int
-    prop: float | int | str
-    frameon: bool
-    bbox_to_anchor: Any
-    bbox_transform: Any

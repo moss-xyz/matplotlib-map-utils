@@ -9,7 +9,7 @@
 import warnings
 
 # The types we use in this script
-from typing import Annotated, Any, Optional, Tuple, TypedDict, Union
+from typing import Annotated, Any, Optional, Tuple, Union
 
 # Pydantic type validation
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -32,6 +32,15 @@ from .shared import (
     RotationReference,
     VAlign,
     _get_size_key,
+)
+from .typed_dicts import (
+    NorthArrowAobDict,
+    NorthArrowBaseDict,
+    NorthArrowFancyDict,
+    NorthArrowLabelDict,
+    NorthArrowPackDict,
+    NorthArrowRotationDict,
+    NorthArrowShadowDict,
 )
 
 ### ALL ###
@@ -249,73 +258,3 @@ class NorthArrowRotationModel(BaseModel):
         ):
             warnings.warn("A value for degrees was supplied; values for crs, reference, and coords will be ignored")
         return self
-
-
-### TYPED DICTS ###
-# These mirror the user-facing fields of the models above, purely for editor
-# intellisense (key + value autocomplete inside dict literals). They are never
-# instantiated or validated at runtime - the plain dicts users pass still flow
-# through the pydantic models above. total=False marks every key optional, since
-# users supply partial configs. Literal-typed fields reuse the shared aliases so
-# their allowed values stay in lockstep with the models.
-
-
-class NorthArrowBaseDict(TypedDict, total=False):
-    coords: Any
-    facecolor: Any
-    edgecolor: Any
-    linewidth: float | int
-
-
-class NorthArrowFancyDict(TypedDict, total=False):
-    coords: Any
-    facecolor: Any
-
-
-class NorthArrowLabelDict(TypedDict, total=False):
-    text: str
-    position: LabelPosition
-    ha: HAlign
-    va: VAlign
-    fontsize: float | int | str
-    fontfamily: FontFamily
-    fontstyle: FontStyle
-    color: Any
-    fontweight: FontWeight
-    stroke_width: float | int
-    stroke_color: Any
-    rotation: float | int
-
-
-class NorthArrowShadowDict(TypedDict, total=False):
-    offset: tuple
-    alpha: float | int
-    shadow_rgbFace: Any
-
-
-class NorthArrowPackDict(TypedDict, total=False):
-    sep: float | int
-    align: PackAlign
-    pad: float | int
-    width: float | int
-    height: float | int
-    mode: PackMode
-
-
-class NorthArrowAobDict(TypedDict, total=False):
-    facecolor: Any
-    edgecolor: Any
-    alpha: float | int
-    pad: float | int
-    borderpad: float | int
-    prop: float | int | str
-    frameon: bool
-    bbox_to_anchor: Any
-    bbox_transform: Any
-
-
-class NorthArrowRotationDict(TypedDict, total=False):
-    degrees: float | int
-    crs: Any
-    reference: RotationReference
-    coords: Any

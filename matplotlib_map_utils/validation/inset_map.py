@@ -7,7 +7,7 @@
 
 # Geo packages
 # Pydantic type validation
-from typing import Annotated, Any, Dict, List, Optional, Tuple, TypedDict, Union
+from typing import Annotated, Any, Dict, List, Optional, Tuple, Union
 
 import matplotlib.axes
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -15,6 +15,9 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 from .. import config
 from ..defaults import inset_map as imd
 from .shared import CRSInput, DetailReturn, ExtentReturn, Location, MatplotlibColor, _get_size_key
+from .typed_dicts import (
+    InsetMapPlotDict,
+)
 
 ### ALL ###
 # This code tells other packages what to import if not explicitly stated
@@ -91,18 +94,3 @@ class InsetMapDetailModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
     to_return: Optional[DetailReturn] = None
     zorder: int
-
-
-### TYPED DICTS ###
-# Inset-map objects take their settings as individual keyword arguments rather
-# than nested config dicts, so (unlike ScaleBar/NorthArrow) there is no dict
-# literal to complete - the enumerated kwargs are typed with the shared Literal
-# aliases directly in core/inset_map.py. The one place a dict literal IS passed
-# is each element of `to_plot`, so we expose a TypedDict for that shape. It is
-# never validated at runtime (InsetMapPlotModel does that); it exists only so
-# `to_plot=[{"data": ..., "kwargs": ...}]` autocompletes its keys.
-
-
-class InsetMapPlotDict(TypedDict, total=False):
-    data: Any
-    kwargs: dict

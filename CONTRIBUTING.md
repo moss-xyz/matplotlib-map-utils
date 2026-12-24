@@ -19,6 +19,7 @@ You will need [uv](https://docs.astral.sh/uv/getting-started/installation/). For
 | Run the tests | `uv run --no-default-groups --group test --with "matplotlib>=3.11" pytest` |
 | Check for mistakes, and fix the simple ones | `uv run --only-group lint ruff check --fix` |
 | Format the code | `uv run --only-group lint ruff format` |
+| Update the autocomplete, after changing a model in `validation/` | `uv run --no-default-groups python tools/generate_typed_dicts.py` |
 | Preview the documentation | `uvx zensical serve` |
 
 Prefer not to use `uv`? In a virtual environment with Python 3.11 or newer, `pip install -e . --group test --group lint` (with `pip` 25.1 or newer) lets you run `pytest` and `ruff` directly.
@@ -43,7 +44,7 @@ Everything is in `matplotlib_map_utils/`:
 | Folder | Contains |
 | :--- | :--- |
 | `core/` | The classes and functions people use, and the code that draws them |
-| `validation/` | What each setting accepts: a Pydantic model that checks it, and a `TypedDict` that powers autocomplete in editors |
+| `validation/` | What each setting accepts: a Pydantic model that checks it, and `typed_dicts.py`, which is generated from the models and powers autocomplete in editors |
 | `defaults/` | The default settings for each size, from `xs` to `xl` |
 | `utils/` | Tools that don't draw anything, such as `USA` |
 
@@ -52,10 +53,12 @@ The first three have one file for each element: `north_arrow.py`, `scale_bar.py`
 **To add a setting**, you will need to change:
 
 1. `defaults/`, to give it a default value
-2. `validation/`, in both the model *and* the `TypedDict`
+2. `validation/`, in the model
 3. `core/`, to use it
 4. The table for that component in `docs/`
 5. `OPTIONS` in `tests/test_options.py`, which fails until the setting is added
+
+Then run `tools/generate_typed_dicts.py`, using the command above, so that editors can suggest it.
 
 ## Where decisions are recorded
 

@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [tool.setuptools.packages.find]
-exclude = ["matplotlib_map_utils.scratch*", "site*", "docs*", "tests*"]
+exclude = ["matplotlib_map_utils.scratch*", "site*", "docs*", "tests*", "tools*"]
 
 [tool.setuptools.package-data]
 "matplotlib_map_utils.utils" = ["*.json"]
