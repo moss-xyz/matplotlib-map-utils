@@ -73,7 +73,8 @@ def _validate_2d_array(v):
         raise ValueError("must be a numpy.ndarray")
     if v.ndim != 2:
         raise ValueError("must be a 2D numpy array")
-    return v
+    # A copy, so that editing the coordinates of one arrow doesn't change the defaults for all of them
+    return v.copy()
 
 
 Numpy2DArray = Annotated[numpy.ndarray, BeforeValidator(_validate_2d_array)]
@@ -143,13 +144,3 @@ def _replace_false(**components) -> list:
 def _del_keys(d: dict, to_remove: list) -> dict:
     """Return a copy of dict *d* with the specified keys removed."""
     return {key: val for key, val in d.items() if key not in to_remove}
-
-
-def _aob_kwargs(aob: dict) -> dict:
-    """Return the settings in *aob* that are passed directly to an AnchoredOffsetbox."""
-    # These are applied to the patch of the box instead, after it is created
-    kwargs = _del_keys(aob, ["facecolor", "edgecolor", "alpha"])
-    # prop has to be a dictionary: if it is a string, matplotlib reads it as the name of a font, not a size
-    if kwargs["prop"] is not None:
-        kwargs["prop"] = {"size": kwargs["prop"]}
-    return kwargs

@@ -6,10 +6,20 @@
 
 import inspect
 
+import matplotlib
 import numpy
+import pydantic
 import pytest
 
-from matplotlib_map_utils import DetailIndicator, ExtentIndicator, InsetMap, NorthArrow, ScaleBar, inset_map
+from matplotlib_map_utils import (
+    DetailIndicator,
+    ExtentIndicator,
+    InsetMap,
+    NorthArrow,
+    ScaleBar,
+    inset_map,
+    north_arrow,
+)
 
 BAR = {"projection": 3857}
 
@@ -126,12 +136,46 @@ def test_setting_it_later_is_the_same(draw, cls, name, value):
     assert numpy.array_equal(draw(changed), draw(cls(**(required | {name: value}))))
 
 
+# The settings can also be edited directly, such as bar.labels["style"] = "first_last"
+@pytest.mark.parametrize(
+    "cls, name, value", [p for p in CASES if p.values[0] in (ScaleBar, NorthArrow) and isinstance(p.values[2], dict)]
+)
+def test_editing_it_in_place_is_the_same(new_map, pixels, draw, cls, name, value):
+    required = CLASSES[cls][1]
+    fig, ax = new_map(figsize=(4, 4), ylim=(0, 500_000))
+    element = cls(**required)
+    ax.add_artist(element)
+    before = pixels(fig)
+    for option, v in value.items():
+        getattr(element, name)[option] = v
+    after = pixels(fig)
+    assert not numpy.array_equal(before, after)
+    assert numpy.array_equal(after, draw(cls(**(required | {name: value}))))
+
+
 # This is shown in the documentation, but from v4.1.0 to v4.1.4 setting text later did nothing
 def test_setting_text_later_changes_the_drawing(draw):
     bar = ScaleBar(bar=BAR)
     before = draw(bar.copy())
     bar.text = {"fontfamily": "serif"}
     assert not numpy.array_equal(before, draw(bar))
+
+
+def test_editing_text_leaves_other_edits_alone():
+    bar = ScaleBar(bar=BAR, units={"fontsize": 10})
+    bar.labels["fontsize"] = 14
+    bar.text["fontsize"] = 6
+    bar.text["textcolor"] = numpy.array([1, 0, 0])
+    assert (bar.labels["fontsize"], bar.units["fontsize"]) == (14, 10)
+    assert [*bar.labels["textcolors"]] == [*bar.units["textcolor"]] == [1, 0, 0]
+    # A new set of labels uses the text as it is now
+    bar.labels = {"style": "first_last"}
+    assert bar.labels["fontsize"] == 6
+
+
+def test_editing_one_arrow_leaves_the_defaults_alone():
+    NorthArrow().base["coords"][:] = 0
+    assert NorthArrow().base["coords"].any()
 
 
 # text is only used for what labels and units don't set themselves, whichever is set first
@@ -161,6 +205,47 @@ def test_loc_and_kwargs(cls):
         assert element.kwargs == {"a": 1, "b": 2}
         with pytest.raises(ValueError, match="expects a dictionary"):
             element.kwargs = "a"
+
+
+# Settings are checked when they are set, so there is no need to do it again every time the map is drawn
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/28
+@pytest.mark.parametrize("cls", [ScaleBar, NorthArrow])
+def test_drawing_does_not_check_the_settings_again(new_map, monkeypatch, cls):
+    fig, ax = new_map()
+    ax.add_artist(cls(**CLASSES[cls][1]))
+
+    def _fail(*args, **kwargs):
+        raise AssertionError("The settings were checked again")
+
+    monkeypatch.setattr(pydantic.BaseModel, "__init__", _fail)
+    monkeypatch.setattr(pydantic.BaseModel, "model_validate", _fail)
+    fig.canvas.draw()
+
+
+# Sizes like "small" depend on matplotlib's settings when the map is drawn, not when the object was created
+@pytest.mark.parametrize(
+    "cls, options",
+    [(ScaleBar, {"bar": BAR, "text": {"fontsize": "large"}}), (NorthArrow, {"label": {"fontsize": "large"}})],
+)
+def test_named_font_sizes_stay_up_to_date(draw, cls, options):
+    element = cls(**options)
+    before = draw(element.copy())
+    matplotlib.rcParams["font.size"] = 20
+    after = draw(element.copy())
+    assert not numpy.array_equal(before, after)
+    assert numpy.array_equal(after, draw(cls(**options)))
+
+
+# Up to v4.1.4 the arrow had no size when it was returned instead of drawn, unless scale was set
+def test_returned_arrow_is_the_same(new_map, pixels):
+    images = []
+    for draw_it in (True, False):
+        fig, ax = new_map()
+        arrow = north_arrow(ax, draw=draw_it)
+        if not draw_it:
+            ax.add_artist(arrow)
+        images.append(pixels(fig))
+    assert numpy.array_equal(*images)
 
 
 # matplotlib doesn't allow the same artist on two maps, so copies are needed to use one on both

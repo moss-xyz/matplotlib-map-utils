@@ -35,7 +35,8 @@ from matplotlib.backends.backend_agg import FigureCanvasAgg
 # The information contained in our helper scripts (validation and defaults)
 from .. import config
 from ..validation import scale_bar as sbt
-from ..validation.shared import _aob_kwargs, _replace_false
+from ..validation.shared import _replace_false
+from .shared import _create_box
 
 ### CLASSES ###
 
@@ -60,7 +61,6 @@ class ScaleBar(matplotlib.artist.Artist):
         # If a dictionary is passed to any of the elements, validate that it is "correct", and then store the information
         # Note that we also merge the provided dict with the default style dict, so no keys are missing
         # Every component is needed to make a scale bar, so they can't be turned off
-        bar, units, labels, text, aob = _replace_false(bar=bar, units=units, labels=labels, text=text, aob=aob)
 
         ##### VALIDATING #####
         self._size = size if size is not None else config.DEFAULT_SIZE
@@ -69,27 +69,44 @@ class ScaleBar(matplotlib.artist.Artist):
         self._location = primary.location
         self._zorder = primary.zorder
 
-        # Shared elements for both ticked and boxed bars
-        # This validation is dependent on the type of bar we are constructing
-        # So we modify the validation dictionary to remove the keys that are not relevant (throwing a warning if they exist in the input)
-        def _build(model, input_val):
-            data = input_val.copy() if isinstance(input_val, dict) else {}
-            data["size"] = self._size
-            return model(**data).model_dump()
-
-        self._bar = _build(sbt.ScaleBarBarModel, bar)
-        self._text = _build(sbt.ScaleBarTextModel, text)
-        # These rely on text, so it has to be set first
+        # The properties below check each of these
+        self.bar = bar
+        # units and labels rely on text, so it has to be set first
+        self._text = self._check_text(text)
+        self._text_applied = copy.deepcopy(self._text)
         self.units = units
         self.labels = labels
-        self._aob = _build(sbt.ScaleBarAobModel, aob)
+        self.aob = aob
 
+    ## TEXT ##
     # units and labels use the settings in text for anything they don't set themselves
-    def _build_with_text(self, model, val):
+    # _text_applied is the version of text that they currently use, which is out of date after a change to text
+    # whether that is setting it (sb.text = {...}), or editing it directly (sb.text["fontsize"] = 14)
+
+    def _check_text(self, val):
+        (val,) = _replace_false(text=val)
         data = val.copy() if isinstance(val, dict) else {}
         data["size"] = self._size
-        data["text"] = self._text
+        return sbt.ScaleBarTextModel(**data).model_dump()
+
+    def _check_with_text(self, model, val):
+        data = val.copy() if isinstance(val, dict) else {}
+        data["size"] = self._size
+        data["text"] = self._text_applied
         return model(**data).model_dump()
+
+    # Passes on any changes to text. Settings that were chosen for units or labels themselves are left alone.
+    def _apply_text(self):
+        # array_equal, as colors can be arrays, which can't be compared with ==
+        changes = {k: v for k, v in self._text.items() if not numpy.array_equal(v, self._text_applied[k])}
+        for settings, chosen in ((self._units, self._units_chosen), (self._labels, self._labels_chosen)):
+            for name, value in changes.items():
+                # labels can have more than one color, so the name is different
+                key = "textcolors" if name == "textcolor" and "textcolors" in settings else name
+                # If it isn't the same as text was, then it was edited directly
+                if key not in chosen and numpy.array_equal(settings[key], self._text_applied[name]):
+                    settings[key] = value
+        self._text_applied = copy.deepcopy(self._text)
 
     ## INTERNAL PROPERTIES ##
     # This allows for easy-updating of properties
@@ -164,28 +181,28 @@ class ScaleBar(matplotlib.artist.Artist):
     # units
     @property
     def units(self):
+        self._apply_text()
         return self._units
 
     @units.setter
     def units(self, val: dict):
         (val,) = _replace_false(units=val)
-        self._units = self._build_with_text(sbt.ScaleBarUnitsModel, val)
-        # Kept so that they can be updated if text changes: once validated, there is no telling
-        # which settings were chosen for units, and which came from text
-        self._units_input = val.copy() if isinstance(val, dict) else None
+        # None means the same as not choosing anything
+        self._units_chosen = {k for k, v in val.items() if v is not None} if isinstance(val, dict) else set()
+        self._units = self._check_with_text(sbt.ScaleBarUnitsModel, val)
 
     # labels
     @property
     def labels(self):
+        self._apply_text()
         return self._labels
 
     @labels.setter
     def labels(self, val: dict):
         (val,) = _replace_false(labels=val)
-        self._labels = self._build_with_text(sbt.ScaleBarLabelsModel, val)
-        # Kept so that they can be updated if text changes: once validated, there is no telling
-        # which settings were chosen for labels, and which came from text
-        self._labels_input = val.copy() if isinstance(val, dict) else None
+        # None means the same as not choosing anything
+        self._labels_chosen = {k for k, v in val.items() if v is not None} if isinstance(val, dict) else set()
+        self._labels = self._check_with_text(sbt.ScaleBarLabelsModel, val)
 
     # text
     @property
@@ -194,12 +211,7 @@ class ScaleBar(matplotlib.artist.Artist):
 
     @text.setter
     def text(self, val: dict):
-        (val,) = _replace_false(text=val)
-        data = val.copy() if isinstance(val, dict) else {}
-        data["size"] = self._size
-        self._text = sbt.ScaleBarTextModel(**data).model_dump()
-        self._units = self._build_with_text(sbt.ScaleBarUnitsModel, self._units_input)
-        self._labels = self._build_with_text(sbt.ScaleBarLabelsModel, self._labels_input)
+        self._text = self._check_text(val)
 
     # aob
     @property
@@ -234,30 +246,23 @@ class ScaleBar(matplotlib.artist.Artist):
     # THANK YOU to matplotlib-scalebar for figuring this out
     # Note that we never specify the renderer - the axis takes care of it!
     def draw(self, renderer, *args, **kwargs):
-        # Prefer renderer dpi for class-based artists so exports stay sharp
-        # when savefig(dpi=...) differs from the figure construction dpi.
-        _bar = copy.deepcopy(self._bar)
-        if _bar.get("raster_dpi", None) is None:
-            _raster_dpi, _ = _resolve_raster_dpi(_bar, self.axes.get_figure(), renderer=renderer)
-            _bar["raster_dpi"] = _raster_dpi
-        # Can re-use the drawing function we already established, but return the object instead
-        sb_artist = scale_bar(
-            ax=self.axes,
-            style=self._style,
-            location=self._location,
-            draw=False,
-            bar=_bar,
-            units=self._units,
-            labels=self._labels,
-            text=self._text,
-            aob=self._aob,
-            zorder=self._zorder,
-        )
+        sb_artist = self._create_artist(self.axes, renderer)
         # This handles the actual drawing
         sb_artist.axes = self.axes
         sb_artist.set_figure(self.axes.get_figure())
-        sb_artist.set_zorder(self._zorder)
         sb_artist.draw(renderer)
+
+    # Everything has already been checked by this point, either when the bar was created or when a property was set
+    # so these only have to draw it. This also uses any changes made directly to a property, such as sb.bar["max"] = 100
+    def _create_artist(self, ax, renderer=None):
+        return _create_box(self._create_image(ax, renderer), self._location, self._aob, self._zorder)
+
+    # Just the image of the bar, without the box that places it on the map
+    def _create_image(self, ax, renderer=None):
+        self._apply_text()
+        # Prefer renderer dpi, so exports stay sharp when savefig(dpi=...) differs from the figure construction dpi.
+        raster_dpi, raster_dpi_scale = _resolve_raster_dpi(self._bar, ax.get_figure(), renderer=renderer)
+        return _create_bar(ax, self._style, self._bar, self._units, self._labels, raster_dpi * raster_dpi_scale)
 
 
 ### DRAWING FUNCTIONS ###
@@ -277,75 +282,49 @@ def scale_bar(
     zorder: int = 99,
     return_aob: bool = True,
 ):
-    # For the default function mode, dispatch to the Artist class so final
-    # rasterization happens at draw-time with the active renderer dpi.
-    if draw == True and return_aob == True:
-        _ = ax.add_artist(
-            ScaleBar(
-                size=size,
-                style=style,
-                location=location,
-                bar=bar,
-                units=units,
-                labels=labels,
-                text=text,
-                aob=aob,
-                zorder=zorder,
+    sb_obj = ScaleBar(
+        size=size,
+        style=style,
+        location=location,
+        bar=bar,
+        units=units,
+        labels=labels,
+        text=text,
+        aob=aob,
+        zorder=zorder,
+    )
+    # If desired, we can just return the rendered image in the final OffsetImage
+    # This will override any aob or draw selections! Only the OffsetImage is returned!
+    if return_aob == False:
+        if aob is not None and aob is not False:
+            warnings.warn(
+                "return_aob is set to False, but aob is not None: the settings for aob will be ignored, and an OffsetImage will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing."
             )
-        )
-        return
+        if draw == True:
+            warnings.warn(
+                "return_aob is set to False, but draw is set to True: an OffsetImage of the ScaleBar will be returned by not drawn on the axis, which can be placed in an AnchoredOffsetBox of your choosing."
+            )
+            # Ensuring matplotlib knows the correct dimensions for everything, as we need it to be accurate
+            ax.get_figure().draw_without_rendering()
+        return sb_obj._create_image(ax)
+    if draw == True:
+        return ax.add_artist(sb_obj)
+    # If not, we'll return the finished artist, for the user to place themselves
+    return sb_obj._create_artist(ax)
 
-    ##### VALIDATION #####
-    _size = size if size is not None else config.DEFAULT_SIZE
-    primary = sbt.ScaleBarPrimaryModel(style=style, location=location, zorder=zorder)
-    _style = primary.style
-    _location = primary.location
-    _zorder = primary.zorder
 
-    # This works the same as it does with the ScaleBar object(s)
-    # If a dictionary is passed to any of the elements, first validate that it is "correct"
-    # Note that we also merge the provided dict with the default style dict, so no keys are missing
-    # Every component is needed to make a scale bar, so they can't be turned off
-    bar, units, labels, text, aob = _replace_false(bar=bar, units=units, labels=labels, text=text, aob=aob)
-
-    def _build(model, input_val, extra=None):
-        data = input_val.copy() if isinstance(input_val, dict) else {}
-        data["size"] = _size
-        if extra is not None:
-            data.update(extra)
-        return model(**data).model_dump()
-
-    _bar = _build(sbt.ScaleBarBarModel, bar)
-    _text = _build(sbt.ScaleBarTextModel, text)
-    # Pass text dict into labels/units so text cascade is resolved at validation time
-    _text_dict = _text if isinstance(_text, dict) else None
-    _units = _build(sbt.ScaleBarUnitsModel, units, extra={"text": _text_dict} if _text_dict else None)
-    _labels = _build(sbt.ScaleBarLabelsModel, labels, extra={"text": _text_dict} if _text_dict else None)
-    _aob = _build(sbt.ScaleBarAobModel, aob)
-
-    # Raster controls for the temporary rendered image.
-    # These are kept explicit so output quality is not coupled to external rc state.
-    _fig = ax.get_figure()
-    _raster_dpi, _raster_dpi_scale = _resolve_raster_dpi(_bar, _fig)
-    _raster_dpi = _raster_dpi * _raster_dpi_scale
-
+# This is what actually creates the image of the bar, from settings that have already been checked by ScaleBar
+def _create_bar(ax, style, bar, units, labels, raster_dpi):
     ##### CONFIGURING TEXT #####
     # Font size conversion: convert any string font sizes to numeric point sizes
-    for d in [_text, _labels, _units]:
-        if d is not None and "fontsize" in d.keys():
-            d["fontsize"] = _convert_font_size(d["fontsize"])
-    # Note: text cascade (text -> labels/units) is now handled at validation time
-    # in ScaleBarLabelsModel and ScaleBarUnitsModel model validators
+    # This makes copies, so that a size like "small" is still up to date if matplotlib's settings change later
+    units = units | {"fontsize": _convert_font_size(units["fontsize"])}
+    labels = labels | {"fontsize": _convert_font_size(labels["fontsize"])}
 
     ##### CONFIG #####
 
-    # First, ensuring matplotlib knows the correct dimensions for everything
-    # as we need it to be accurate to calculate out the plots!
-    if draw:
-        _fig.draw_without_rendering()
-
     # Getting the config for the bar (length, text, divs, etc.)
-    bar_max, bar_length, units_label, major_div, minor_div = _config_bar(ax, _bar)
+    bar_max, bar_length, units_label, major_div, minor_div = _config_bar(ax, bar)
 
     # Getting the config for the segments (width, label, etc.)
     segments = _config_seg(
@@ -353,33 +332,33 @@ def scale_bar(
         bar_length / major_div,
         major_div,
         minor_div,
-        _bar["minor_type"],
-        _labels["style"],
-        _labels["labels"],
-        _labels["format"],
-        _labels["format_int"],
+        bar["minor_type"],
+        labels["style"],
+        labels["labels"],
+        labels["format"],
+        labels["format_int"],
     )
 
     # Also setting the segment gap to be either the edgewidth or the tickwidth
-    gap_width = _bar.get("edgewidth", _bar.get("edgewidth", 0))
+    gap_width = bar.get("edgewidth", bar.get("edgewidth", 0))
 
     # Overwriting the units label, if needed
-    if _units["label"] is not None:
-        units_label = _units["label"]
+    if units["label"] is not None:
+        units_label = units["label"]
 
     # Creating a temporary figure and axis for rendering later
-    fig_temp, ax_temp = _temp_figure(ax, dpi=_raster_dpi)
+    fig_temp, ax_temp = _temp_figure(ax, dpi=raster_dpi)
 
     ##### BAR CONSTRUCTION #####
 
     # Defining the height and width of the bar
     # We call this "major" because we use the major divisions as the base for other calculations
     major_width = (bar_length / major_div) * 72
-    major_height = _bar["height"] * 72
+    major_height = bar["height"] * 72
 
     # Initializing the bar with an invisible spacer, to align it with the text later
     # if all of these conditions are met, we do not need a spacer
-    if _labels["style"] == "last_only" and major_div == 1 and (minor_div == 1 or minor_div == 0):
+    if labels["style"] == "last_only" and major_div == 1 and (minor_div == 1 or minor_div == 0):
         bar_artists = []
     # If we have minor divs, it will be equal to half the minor width
     elif minor_div > 1:
@@ -389,11 +368,11 @@ def scale_bar(
         bar_artists = [_make_boxes(major_width / 2, major_height, "none", "none", gap_width)]
 
     # If we are making a bar with boxes:
-    if _style == "boxes":
+    if style == "boxes":
         # First increasing the length of the number of facecolors and edgecolors to match the number of segments
-        bar_facecolors = _expand_list(_bar["facecolors"], (major_div * minor_div), how="cycle")
+        bar_facecolors = _expand_list(bar["facecolors"], (major_div * minor_div), how="cycle")
         # These one has to be +1, because we have one more label (or tick) than divs (since labels (and ticks) are aligned on breaks)
-        bar_edgecolors = _expand_list(_bar["edgecolors"], (major_div * minor_div) + 1, how="cycle")
+        bar_edgecolors = _expand_list(bar["edgecolors"], (major_div * minor_div) + 1, how="cycle")
 
         # Getting the widths of the boxes from our segments
         # Note we drop the last segment - that is purely for the max value of the bar, which we don't represent with a segment, but does have a label
@@ -403,25 +382,25 @@ def scale_bar(
             box_widths = [segments[0]["width"]]
         # Now we actually make all the division boxes
         bar_artists += [
-            _make_boxes(w, major_height, f, e, _bar["edgewidth"])
+            _make_boxes(w, major_height, f, e, bar["edgewidth"])
             for w, f, e in zip(box_widths, bar_facecolors, bar_edgecolors)
         ]
 
     # If instead we are making it with ticks:
-    elif _style == "ticks":
+    elif style == "ticks":
         # First increasing the length of the number of facecolors and edgecolors to match the number of segments
-        bar_basecolors = _expand_list(_bar["basecolors"], (major_div * minor_div), how="cycle")
+        bar_basecolors = _expand_list(bar["basecolors"], (major_div * minor_div), how="cycle")
         # These one has to be +1, because we have one more label (or tick) than divs (since labels (and ticks) are aligned on breaks)
-        bar_tickcolors = _expand_list(_bar["tickcolors"], (major_div * minor_div) + 1, how="cycle")
+        bar_tickcolors = _expand_list(bar["tickcolors"], (major_div * minor_div) + 1, how="cycle")
 
         # Uniquely, we need the height of the minor ticks here
-        minor_height = major_height * _bar["minor_frac"]
+        minor_height = major_height * bar["minor_frac"]
         # Then appending the fully-built bar of ticks
         bar_artists += [
             _make_ticks(
                 fig_temp,
                 segments,
-                _bar["tick_loc"],
+                bar["tick_loc"],
                 bar_max,
                 bar_length,
                 major_width,
@@ -429,19 +408,19 @@ def scale_bar(
                 minor_height,
                 bar_basecolors,
                 bar_tickcolors,
-                _bar["tickwidth"],
+                bar["tickwidth"],
             )
         ]
 
     # If the units text is supposed to be aligned with the bar, then we add it to the end of the list in its own container
-    if _units["loc"] == "bar":
+    if units["loc"] == "bar":
         # If we're reversing everything, need the text to appear on the other side
-        if _bar["reverse"] == True:
+        if bar["reverse"] == True:
             units_ha = "right"
-            units_x = major_width - _units["fontsize"] / 2
+            units_x = major_width - units["fontsize"] / 2
         else:
             units_ha = "left"
-            units_x = _units["fontsize"] / 2
+            units_x = units["fontsize"] / 2
         bar_artists.append(
             _make_text(
                 major_width,
@@ -454,18 +433,18 @@ def scale_bar(
                 None,
                 "center_baseline",
                 units_ha,
-                _units["textcolor"],
-                _units["fontsize"],
-                _units["rotation"],
-                _units["rotation_mode"],
-                _units["stroke_width"],
-                _units["stroke_color"],
-                **{k: v for k, v in _units.items() if k in ["fontfamily", "fontstyle", "fontweight"]},
+                units["textcolor"],
+                units["fontsize"],
+                units["rotation"],
+                units["rotation_mode"],
+                units["stroke_width"],
+                units["stroke_color"],
+                **{k: v for k, v in units.items() if k in ["fontfamily", "fontstyle", "fontweight"]},
             )
         )
 
     # If needed, reverse the order of the boxes
-    if _bar["reverse"] == True:
+    if bar["reverse"] == True:
         bar_artists.reverse()
 
     # Now creating an HPacker for the box objects with zero padding and zero separation
@@ -473,20 +452,20 @@ def scale_bar(
 
     ##### LABEL CONSTRUCTION #####
     # If the user wants the units label to appear alongside the text, we will append it here
-    if _units["loc"] == "text":
+    if units["loc"] == "text":
         if segments[-1]["label"] is not None:
             segments[-1]["label"] += f" {units_label}"
         else:
             segments[-1]["label"] = units_label
 
     # other text inputs
-    label_textcolors = _expand_list(_labels["textcolors"], (major_div * minor_div) + 1, how="cycle")
-    label_height = _labels["fontsize"] + _labels["stroke_width"] * 2
-    label_y = _labels["stroke_width"]
-    if _labels["style"] == "last_only":
+    label_textcolors = _expand_list(labels["textcolors"], (major_div * minor_div) + 1, how="cycle")
+    label_height = labels["fontsize"] + labels["stroke_width"] * 2
+    label_y = labels["stroke_width"]
+    if labels["style"] == "last_only":
         if major_div == 1 and (minor_div == 1 or minor_div == 0):
             label_ha = "center"
-        elif _bar["reverse"] == True:
+        elif bar["reverse"] == True:
             label_ha = "left"
         else:
             label_ha = "right"
@@ -510,19 +489,19 @@ def scale_bar(
                 "bottom",
                 label_ha,
                 c,
-                _labels["fontsize"],
-                _labels["rotation"],
-                _labels["rotation_mode"],
-                _labels["stroke_width"],
-                _labels["stroke_color"],
-                **{k: v for k, v in _labels.items() if k in ["fontfamily", "fontstyle", "fontweight"]},
+                labels["fontsize"],
+                labels["rotation"],
+                labels["rotation_mode"],
+                labels["stroke_width"],
+                labels["stroke_color"],
+                **{k: v for k, v in labels.items() if k in ["fontfamily", "fontstyle", "fontweight"]},
             )
         )
         for l, c in zip(segments, label_textcolors)
     ]
 
     # If needed, reverse the order of the text
-    if _bar["reverse"] == True:
+    if bar["reverse"] == True:
         label_artists.reverse()
         # Also need to change how we will align the VPacker
         pack_align = "right"
@@ -538,18 +517,18 @@ def scale_bar(
     major_elements = [bar_pack, label_pack]
 
     # Reversing the order if we want the text above the bar
-    if _labels["loc"] == "above":
+    if labels["loc"] == "above":
         major_elements.reverse()
 
     # Vertically stacking the elements
     # Only the space between them can be changed: any around the outside is cropped off when this is turned into an image
-    major_pack = matplotlib.offsetbox.VPacker(children=major_elements, sep=_labels["sep"], pad=0, align=pack_align)
+    major_pack = matplotlib.offsetbox.VPacker(children=major_elements, sep=labels["sep"], pad=0, align=pack_align)
 
     ##### UNITS (OPPOSITE ONLY) #####
     # This is only relevant if loc for units is set to opposite!
     # Which puts them on the opposite side of the text units
-    if _units["loc"] == "opposite":
-        if _bar["reverse"] == True:
+    if units["loc"] == "opposite":
+        if bar["reverse"] == True:
             units_x = major_width / 2
             units_ha = "left"
             units_align = "left"
@@ -558,7 +537,7 @@ def scale_bar(
             units_ha = "right"
             units_align = "right"
         # Making the units text
-        units = _make_text(
+        units_text = _make_text(
             major_width * 1.5,
             None,
             "none",
@@ -569,21 +548,21 @@ def scale_bar(
             None,
             "center_baseline",
             units_ha,
-            _units["textcolor"],
-            _units["fontsize"],
-            _units["rotation"],
-            _units["rotation_mode"],
-            _units["stroke_width"],
-            _units["stroke_color"],
-            **{k: v for k, v in _units.items() if k in ["fontfamily", "fontstyle", "fontweight"]},
+            units["textcolor"],
+            units["fontsize"],
+            units["rotation"],
+            units["rotation_mode"],
+            units["stroke_width"],
+            units["stroke_color"],
+            **{k: v for k, v in units.items() if k in ["fontfamily", "fontstyle", "fontweight"]},
         )
         # Stacking with the other elements
-        units_elements = [units, major_pack]
+        units_elements = [units_text, major_pack]
 
-        if _labels["loc"] == "above":
+        if labels["loc"] == "above":
             units_elements.reverse()
 
-        major_pack = matplotlib.offsetbox.VPacker(children=units_elements, sep=_units["sep"], pad=0, align=units_align)
+        major_pack = matplotlib.offsetbox.VPacker(children=units_elements, sep=units["sep"], pad=0, align=units_align)
 
     ##### RENDERING #####
     # Here, we have to render the scale bar as an image on the temporary fig and ax we made
@@ -593,54 +572,20 @@ def scale_bar(
     # AOB will contain the final artist
     aob_box = matplotlib.offsetbox.AnchoredOffsetbox(loc="center", child=major_pack, frameon=False, pad=0, borderpad=0)
     # Function that will handle invisibly rendering our object, returning an image
-    img_scale_bar = _render_as_image(fig_temp, ax_temp, aob_box, _bar["rotation"])
+    img_scale_bar = _render_as_image(fig_temp, ax_temp, aob_box, bar["rotation"])
 
     ##### FINAL RENDER #####
 
     # Placing the image in an OffsetBox, while rotating if desired
     # We have to set the zoom level to be relative to the DPI as well (image is in pixels)
-    offset_img = matplotlib.offsetbox.OffsetImage(
+    return matplotlib.offsetbox.OffsetImage(
         img_scale_bar,
         origin="upper",
         zoom=72 / fig_temp.dpi,
-        interpolation=_bar.get("interpolation", "none"),
-        dpi_cor=_bar.get("dpi_cor", True),
-        resample=_bar.get("resample", False),
+        interpolation=bar.get("interpolation", "none"),
+        dpi_cor=bar.get("dpi_cor", True),
+        resample=bar.get("resample", False),
     )
-    # If desired, we can just return the rendered image in the final OffsetImage
-    # This will override any aob or draw selections! Only the OffsetImage is returned!
-    if return_aob == False:
-        if aob is not None:
-            warnings.warn(
-                "return_aob is set to False, but aob is not None: the settings for aob will be ignored, and an OffsetImage will instead be provided, which can be placed in an AnchoredOffsetBox of your choosing."
-            )
-        if draw == True:
-            warnings.warn(
-                "return_aob is set to False, but draw is set to True: an OffsetImage of the ScaleBar will be returned by not drawn on the axis, which can be placed in an AnchoredOffsetBox of your choosing."
-            )
-        return offset_img
-
-    # Then the offset image is placed in an AnchoredOffsetBox
-    aob_img = matplotlib.offsetbox.AnchoredOffsetbox(loc=_location, child=offset_img, **_aob_kwargs(_aob))
-    # Also setting the facecolor and transparency of the box
-    if _aob["facecolor"] is not None:
-        aob_img.patch.set_facecolor(_aob["facecolor"])
-        aob_img.patch.set_visible(True)
-    if _aob["edgecolor"] is not None:
-        aob_img.patch.set_edgecolor(_aob["edgecolor"])
-        aob_img.patch.set_visible(True)
-    if _aob["alpha"]:
-        aob_img.patch.set_alpha(_aob["alpha"])
-        aob_img.patch.set_visible(True)
-
-    aob_img.set_zorder(_zorder)
-
-    # Finally, adding to the axis
-    if draw == True:
-        _ = ax.add_artist(aob_img)
-    # If not, we'll return the aob_im as an artist object (the ScaleBar draw() functions use this)
-    else:
-        return aob_img
 
 
 # This is a convenience function for creating two scale bars, with different units, aligned with each other
@@ -668,23 +613,8 @@ def dual_bars(
     return_aob: bool = True,
 ):
 
-    primary = sbt.ScaleBarPrimaryModel(style=style, location=location, zorder=zorder)
-    _style = primary.style
-    _location = primary.location
-    _zorder = primary.zorder
-
-    _size = size if size is not None else config.DEFAULT_SIZE
-
     # Doing this here as well means there is only one warning, instead of one for each bar
     bar, units, labels, text, aob = _replace_false(bar=bar, units=units, labels=labels, text=text, aob=aob)
-
-    def _build(model, input_val):
-        data = input_val.copy() if isinstance(input_val, dict) else {}
-        data["size"] = _size
-        return model(**data).model_dump()
-
-    _bar = _build(sbt.ScaleBarBarModel, bar)
-    _aob = _build(sbt.ScaleBarAobModel, aob)
 
     ##### CREATION #####
     # Setting up the order of some other settings (label location, tick location)
@@ -697,44 +627,48 @@ def dual_bars(
     ):
         # Making the settings for each possible selection
         bar_settings = {"unit": unit, "max": max, "length": length, "major_div": major_div, "minor_div": minor_div}
-        if _style == "ticks":
+        if style == "ticks":
             bar_settings["tick_loc"] = tick_loc
         # None and True both mean "use the defaults", but the location still needs to be set
         label_settings = (labels if isinstance(labels, dict) else {}) | {"loc": label_loc}
         # Creating a bar
-        # Because draw is False and return_aob is false, an OffsetImage will be returned
-        b = scale_bar(
-            ax,
-            draw=False,
-            size=size,
-            style=style,
-            location="lower left",
-            bar=(_bar | bar_settings),
-            units=units,
-            labels=label_settings,
-            text=text,
-            return_aob=False,
+        bars.append(
+            ScaleBar(
+                size=size,
+                style=style,
+                location=location,
+                bar=(bar if isinstance(bar, dict) else {}) | bar_settings,
+                units=units,
+                labels=label_settings,
+                text=text,
+                aob=aob,
+                zorder=zorder,
+            )
         )
-        bars.append(b)
+    images = [b._create_image(ax) for b in bars]
+    # Everything apart from the units and divisions is the same for both, so either can be used for the rest
+    first = bars[0]
 
     ##### PACKING  #####
     # First need to know if we pack vertically or horizontally
-    bar_vertical = _config_bar_vert(_bar["rotation"])
+    bar_vertical = _config_bar_vert(first.bar["rotation"])
     packer = matplotlib.offsetbox.VPacker if bar_vertical == False else matplotlib.offsetbox.HPacker
-    if _bar["reverse"] == True:
+    if first.bar["reverse"] == True:
         align = "right" if bar_vertical == False else "top"
     else:
         align = "left" if bar_vertical == False else "bottom"
 
     # Packing the bars together, with a separator between them
     # The separator is a fixed size, and is not scaled with the bars - it represents the space between them
-    pack = packer(children=bars, align=align, pad=pad, sep=sep)
+    pack = packer(children=images, align=align, pad=pad, sep=sep)
 
     ##### NUDGING #####
-    # Placing the packer in the AOB first off
-    aob_pack = matplotlib.offsetbox.AnchoredOffsetbox(loc=_location, child=pack, **_aob_kwargs(_aob))
     # Finding if and how much we need to nudge either image
-    aob_pack = _align_dual(ax, aob_pack, bar_vertical, _bar["reverse"])
+    # The box is left see-through for this, as it works by finding where the bars start
+    hidden = {"facecolor": None, "edgecolor": None, "alpha": None}
+    _align_dual(
+        ax, _create_box(pack, first.location, first.aob | hidden, first.zorder), bar_vertical, first.bar["reverse"]
+    )
 
     ##### FINAL RENDER #####
     # If desired, we can just return the final packer
@@ -750,32 +684,18 @@ def dual_bars(
             )
         return pack
 
-    # Also setting the facecolor and transparency of the box
-    if _aob["facecolor"] is not None:
-        aob_pack.patch.set_facecolor(_aob["facecolor"])
-        aob_pack.patch.set_visible(True)
-    if _aob["edgecolor"] is not None:
-        aob_pack.patch.set_edgecolor(_aob["edgecolor"])
-        aob_pack.patch.set_visible(True)
-    if _aob["alpha"]:
-        aob_pack.patch.set_alpha(_aob["alpha"])
-        aob_pack.patch.set_visible(True)
-
-    aob_pack.set_zorder(_zorder)
+    # Then the packer is placed in the final box
+    aob_pack = _create_box(pack, first.location, first.aob, first.zorder)
 
     # Finally, adding to the axis
     if draw == True:
         _ = ax.add_artist(aob_pack)
-    # If not, we'll return the aob_im as an artist object (the ScaleBar draw() functions use this)
+    # If not, we'll return the finished artist, for the user to place themselves
     else:
         return aob_pack
 
 
 ### OTHER FUNCTIONS ###
-
-#
-
-# _aob_kwargs and _replace_false are imported from validation.shared
 
 
 # This function handles the configuration steps

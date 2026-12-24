@@ -28,8 +28,10 @@ import pyproj
 
 # The information contained in our helper scripts (validation and defaults)
 from .. import config
+from ..defaults import north_arrow as nad
 from ..validation import north_arrow as nat
-from ..validation.shared import _aob_kwargs, _del_keys, _replace_false
+from ..validation.shared import _del_keys, _replace_false
+from .shared import _create_box
 
 ### CLASSES ###
 
@@ -67,25 +69,14 @@ class NorthArrow(matplotlib.artist.Artist):
         self._zorder = primary.zorder
         self._scale = primary.scale
 
-        def _build(model, input_val):
-            if input_val is False:
-                return False
-            data = input_val.copy() if isinstance(input_val, dict) else {}
-            data["size"] = self._size
-            return model(**data).model_dump()
-
-        # Main elements
-        self._base = _build(nat.NorthArrowBaseModel, base)
-        self._fancy = _build(nat.NorthArrowFancyModel, fancy)
-        self._label = _build(nat.NorthArrowLabelModel, label)
-        self._shadow = _build(nat.NorthArrowShadowModel, shadow)
-
-        # Other properties
-        # These can't be turned off, as they aren't visible
-        pack, aob, rotation = _replace_false(pack=pack, aob=aob, rotation=rotation)
-        self._pack = _build(nat.NorthArrowPackModel, pack)
-        self._aob = _build(nat.NorthArrowAobModel, aob)
-        self._rotation = _build(nat.NorthArrowRotationModel, rotation)
+        # The properties below check each of these
+        self.base = base
+        self.fancy = fancy
+        self.label = label
+        self.shadow = shadow
+        self.pack = pack
+        self.aob = aob
+        self.rotation = rotation
 
     ## INTERNAL PROPERTIES ##
     # This allows for easy-updating of properties
@@ -266,33 +257,34 @@ class NorthArrow(matplotlib.artist.Artist):
     # THANK YOU to matplotlib-scalebar for figuring this out
     # Note that we never specify the renderer - the axis takes care of it!
     def draw(self, renderer, *args, **kwargs):
-        # Can re-use the drawing function we already established, but return the object instead
-        na_artist = north_arrow(
-            ax=self.axes,
-            location=self._location,
-            scale=self._scale,
-            draw=False,
-            base=self._base,
-            fancy=self._fancy,
-            label=self._label,
-            shadow=self._shadow,
-            pack=self._pack,
-            aob=self._aob,
-            rotation=self._rotation,
-            zorder=self._zorder,
-        )
+        na_artist = self._create_artist(self.axes)
         # This handles the actual drawing
         na_artist.axes = self.axes
         na_artist.set_figure(self.axes.get_figure())
-        na_artist.set_zorder(self._zorder)
         na_artist.draw(renderer)
+
+    # Everything has already been checked by this point, either when the arrow was created or when a property was set
+    # so this only has to draw it. This also uses any changes made directly to a property, such as na.base["facecolor"] = "red"
+    def _create_artist(self, ax):
+        return _create_arrow(
+            ax,
+            self._location,
+            self._scale,
+            self._base,
+            self._fancy,
+            self._label,
+            self._shadow,
+            self._pack,
+            self._aob,
+            self._rotation,
+            self._zorder,
+        )
 
 
 ### DRAWING FUNCTIONS ###
 
 
-# This function presents a way to draw the north arrow independent of the NorthArrow object model
-# and is actually used by the object model when draw() is called anyways
+# This function presents a way to draw the north arrow without having to create a NorthArrow object first
 def north_arrow(
     ax,
     draw=True,
@@ -309,52 +301,27 @@ def north_arrow(
     zorder: int = 99,
 ):
 
-    if draw == True:
-        na_obj = NorthArrow(
-            size=size,
-            location=location,
-            scale=scale,
-            base=base,
-            fancy=fancy,
-            label=label,
-            shadow=shadow,
-            pack=pack,
-            aob=aob,
-            rotation=rotation,
-            zorder=zorder,
-        )
-        return ax.add_artist(na_obj)
-
-    # First, validating the three primary inputs
-    _size = size if size is not None else config.DEFAULT_SIZE
-    primary = nat.NorthArrowPrimaryModel(
-        location=location, zorder=zorder, scale=scale if scale is not None else 0, size=_size
+    na_obj = NorthArrow(
+        size=size,
+        location=location,
+        scale=scale,
+        base=base,
+        fancy=fancy,
+        label=label,
+        shadow=shadow,
+        pack=pack,
+        aob=aob,
+        rotation=rotation,
+        zorder=zorder,
     )
-    _location = primary.location
-    _zorder = primary.zorder
-    _scale = primary.scale
+    if draw == True:
+        return ax.add_artist(na_obj)
+    # If not, we'll return the finished artist, for the user to place themselves
+    return na_obj._create_artist(ax)
 
-    # This works the same as it does with the NorthArrow object
-    # If a dictionary is passed to any of the elements, first validate that it is "correct"
-    # Note that we also merge the provided dict with the default style dict, so no keys are missing
-    # If a specific component is not desired, it should be set to False in the function call
-    def _build(model, input_val):
-        if input_val is False:
-            return False
-        data = input_val.copy() if isinstance(input_val, dict) else {}
-        data["size"] = _size
-        return model(**data).model_dump()
 
-    _base = _build(nat.NorthArrowBaseModel, base)
-    _fancy = _build(nat.NorthArrowFancyModel, fancy)
-    _label = _build(nat.NorthArrowLabelModel, label)
-    _shadow = _build(nat.NorthArrowShadowModel, shadow)
-    # These can't be turned off, as they aren't visible
-    pack, aob, rotation = _replace_false(pack=pack, aob=aob, rotation=rotation)
-    _pack = _build(nat.NorthArrowPackModel, pack)
-    _aob = _build(nat.NorthArrowAobModel, aob)
-    _rotation = _build(nat.NorthArrowRotationModel, rotation)
-
+# This is what actually creates the arrow, from settings that have already been checked by NorthArrow
+def _create_arrow(ax, location, scale, base, fancy, label, shadow, pack, aob, rotation, zorder):
     # First, getting the figure for our axes
     fig = ax.get_figure()
 
@@ -365,20 +332,17 @@ def north_arrow(
     ## BASE ARROW ##
     # Because everything is dependent on this component, it ALWAYS exists
     # However, if we don't want it (base=False), then we'll hide it
-    if _base == False:
-        _fallback = _build(nat.NorthArrowBaseModel, {})
-        base_artist = matplotlib.patches.Polygon(
-            _fallback["coords"] * _scale, closed=True, visible=False, **_del_keys(_fallback, ["coords", "scale"])
-        )
+    if base == False:
+        base_artist = matplotlib.patches.Polygon(nad._BASE_DEFAULT["coords"] * scale, closed=True, visible=False)
     else:
         base_artist = matplotlib.patches.Polygon(
-            _base["coords"] * _scale, closed=True, visible=True, **_del_keys(_base, ["coords", "scale"])
+            base["coords"] * scale, closed=True, visible=True, **_del_keys(base, ["coords", "scale"])
         )
 
     ## ARROW SHADOW ##
     # This is not its own artist, but instead just something we modify about the base artist using a path effect
-    if _shadow:
-        base_artist.set_path_effects([matplotlib.patheffects.withSimplePatchShadow(**_shadow)])
+    if shadow:
+        base_artist.set_path_effects([matplotlib.patheffects.withSimplePatchShadow(**shadow)])
 
     # With our base arrow "done", we can add it to scale_box
     # which transforms our coordinates, multiplied by the scale factor, to inches
@@ -387,72 +351,61 @@ def north_arrow(
 
     ## FANCY ARROW ##
     # If we want the fancy extra patch, we need another artist
-    if _fancy:
+    if fancy:
         # Note that here, unfortunately, we are reliant on the scale attribute from the base arrow
         fancy_artist = matplotlib.patches.Polygon(
-            _fancy["coords"] * _scale, closed=True, visible=bool(_fancy), **_del_keys(_fancy, ["coords"])
+            fancy["coords"] * scale, closed=True, visible=bool(fancy), **_del_keys(fancy, ["coords"])
         )
         # It is also added to the scale_box so it is scaled in-line
         scale_box.add_artist(fancy_artist)
 
     ## LABEL ##
     # The final artist is for the label
-    if _label:
+    if label:
         # Correctly constructing the textprops dict for the label
-        text_props = _del_keys(_label, ["text", "position", "stroke_width", "stroke_color"])
+        text_props = _del_keys(label, ["text", "position", "stroke_width", "stroke_color"])
         # If we have stroke settings, create a path effect for them
-        if _label["stroke_width"] > 0:
+        if label["stroke_width"] > 0:
             label_stroke = [
-                matplotlib.patheffects.withStroke(linewidth=_label["stroke_width"], foreground=_label["stroke_color"])
+                matplotlib.patheffects.withStroke(linewidth=label["stroke_width"], foreground=label["stroke_color"])
             ]
             text_props["path_effects"] = label_stroke
         # The label is not added to scale_box, it lives in its own TextArea artist instead
         # Also, the dictionary does not need to be unpacked, textprops does that for us
-        label_box = matplotlib.offsetbox.TextArea(_label["text"], textprops=text_props)
+        label_box = matplotlib.offsetbox.TextArea(label["text"], textprops=text_props)
 
     ## STACKING THE ARTISTS ##
     # If we have multiple artists, we need to stack them using a V or H packer
-    if _label and (_base or _fancy):
-        if _label["position"] == "top":
-            pack_box = matplotlib.offsetbox.VPacker(children=[label_box, scale_box], **_pack)
-        elif _label["position"] == "bottom":
-            pack_box = matplotlib.offsetbox.VPacker(children=[scale_box, label_box], **_pack)
-        elif _label["position"] == "left":
-            pack_box = matplotlib.offsetbox.HPacker(children=[label_box, scale_box], **_pack)
-        elif _label["position"] == "right":
-            pack_box = matplotlib.offsetbox.HPacker(children=[scale_box, label_box], **_pack)
+    if label and (base or fancy):
+        if label["position"] == "top":
+            pack_box = matplotlib.offsetbox.VPacker(children=[label_box, scale_box], **pack)
+        elif label["position"] == "bottom":
+            pack_box = matplotlib.offsetbox.VPacker(children=[scale_box, label_box], **pack)
+        elif label["position"] == "left":
+            pack_box = matplotlib.offsetbox.HPacker(children=[label_box, scale_box], **pack)
+        elif label["position"] == "right":
+            pack_box = matplotlib.offsetbox.HPacker(children=[scale_box, label_box], **pack)
         else:
             raise Exception("Invalid position applied, try one of 'top', 'bottom', 'left', 'right'")
     # If we only have the base, then that's the only thing we'll add to the box
     # I keep this in a VPacker just so that the rest of the code is functional, and doesn't depend on a million if statements
     else:
-        pack_box = matplotlib.offsetbox.VPacker(children=[scale_box], **_pack)
+        pack_box = matplotlib.offsetbox.VPacker(children=[scale_box], **pack)
 
     ## CREATING THE OFFSET BOX ##
     # The AnchoredOffsetBox allows us to place the pack_box relative to our axes
     # Note that the position string (upper left, lower right, center, etc.) comes from the location variable
-    aob_box = matplotlib.offsetbox.AnchoredOffsetbox(loc=_location, child=pack_box, **_aob_kwargs(_aob))
-    # Also setting the facecolor and transparency of the box
-    if _aob["facecolor"] is not None:
-        aob_box.patch.set_facecolor(_aob["facecolor"])
-        aob_box.patch.set_visible(True)
-    if _aob["edgecolor"] is not None:
-        aob_box.patch.set_edgecolor(_aob["edgecolor"])
-        aob_box.patch.set_visible(True)
-    if _aob["alpha"]:
-        aob_box.patch.set_alpha(_aob["alpha"])
-        aob_box.patch.set_visible(True)
+    aob_box = _create_box(pack_box, location, aob, zorder)
 
     ## ROTATING THE ARROW ##
     # If no rotation amount is passed, (attempt to) calculate it
-    if _rotation["degrees"] is None:
-        rotate_deg = _rotate_arrow(ax, _rotation)
+    if rotation["degrees"] is None:
+        rotate_deg = _rotate_arrow(ax, rotation)
     else:
-        rotate_deg = _rotation["degrees"]
+        rotate_deg = rotation["degrees"]
     # Then, apply the rotation to the aob box
     _iterative_rotate(aob_box, rotate_deg)
 
-    aob_box.set_zorder(_zorder)
     return aob_box
 
 
@@ -524,6 +477,3 @@ def _iterative_rotate(artist, deg):
     if artist.get_children():
         for child in artist.get_children():
             _iterative_rotate(child, deg)
-
-
-# _del_keys is imported from validation.shared

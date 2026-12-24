@@ -78,6 +78,12 @@ Three more projects assisted with the creation of this package:
 
 		- **Scale Bar**: `pad` has been removed from the `labels` and `units` settings, as it did nothing on most bars ([#45](https://github.com/moss-xyz/matplotlib-map-utils/issues/45)). **If your code sets it, it will now raise an error, and `pad` should be deleted from those settings.** For space around the whole bar, use `aob={"pad": ...}`; for space between the bar and its text, use `sep`. *The only bars that will look different without it are those with `units={"loc": "opposite"}`, where the `pad` of `labels` moved the units away from the bar: use the `sep` of `units` instead.*
 
+		- **Scale Bar**: `scale_bar()` now returns the `ScaleBar` that it adds to the map, as `north_arrow()` already did, so that it can be changed or removed later.
+
+		- **Scale Bar** and **North Arrow**: settings are now only checked when an object is created or a setting is changed, instead of again every time the map is drawn, so any warnings about them are no longer repeated ([#28](https://github.com/moss-xyz/matplotlib-map-utils/issues/28)). Settings can still be edited directly, such as `sb.bar["max"] = 100`, and this now works for the `text` of a scale bar too. *Values set this way aren't checked, so a mistake may cause a less helpful error when the map is drawn.*
+
+		- **North Arrow**: `north_arrow(ax, draw=False)` now returns an arrow of the right size, instead of an invisible one, when `scale` isn't set.
+
 		- **North Arrow**: `zorder` has been removed from the `base`, `fancy`, and `label` settings, as it never had any effect on them ([#46](https://github.com/moss-xyz/matplotlib-map-utils/issues/46)). **If your code sets it, it will now raise an error, and `zorder` should be deleted from those settings**; your maps will look the same without it. The `zorder` of the arrow as a whole (`north_arrow(ax, zorder=...)`) still works as before.
 
 		- **Utils**: passing `to_return=None` to the filters in `USA` no longer crashes.
