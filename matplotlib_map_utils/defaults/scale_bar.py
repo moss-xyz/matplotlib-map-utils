@@ -48,14 +48,12 @@ _LABELS_BASE = {
     "format_int": True,
     "style": "major",
     "loc": "above",
-    "pad": 0,
     "sep": 5,
 }
 
 _UNITS_BASE = {
     "label": None,
     "loc": "bar",
-    "pad": 0,
     "sep": 5,
 }
 

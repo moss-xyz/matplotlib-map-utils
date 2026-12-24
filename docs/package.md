@@ -76,6 +76,8 @@ Three more projects assisted with the creation of this package:
 
 		- **Scale Bar**: labels are no longer missing from bars with certain numbers of divisions, such as `major_div=3` with `minor_div=3`. *If your bar was affected, it will now have more labels.* The units are also no longer missing when using `minor_type="first"` and `loc="text"` with a single major division.
 
+		- **Scale Bar**: `pad` has been removed from the `labels` and `units` settings, as it did nothing on most bars ([#45](https://github.com/moss-xyz/matplotlib-map-utils/issues/45)). **If your code sets it, it will now raise an error, and `pad` should be deleted from those settings.** For space around the whole bar, use `aob={"pad": ...}`; for space between the bar and its text, use `sep`. *The only bars that will look different without it are those with `units={"loc": "opposite"}`, where the `pad` of `labels` moved the units away from the bar: use the `sep` of `units` instead.*
+
 		- **North Arrow**: `zorder` has been removed from the `base`, `fancy`, and `label` settings, as it never had any effect on them ([#46](https://github.com/moss-xyz/matplotlib-map-utils/issues/46)). **If your code sets it, it will now raise an error, and `zorder` should be deleted from those settings**; your maps will look the same without it. The `zorder` of the arrow as a whole (`north_arrow(ax, zorder=...)`) still works as before.
 
 		- **Utils**: passing `to_return=None` to the filters in `USA` no longer crashes.

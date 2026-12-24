@@ -189,12 +189,29 @@ def test_false_uses_the_defaults(new_map, pixels, function, component):
 
 @pytest.mark.parametrize("component", ["units", "labels", "text", "aob"])
 def test_setting_false_resets_to_the_defaults(component):
-    bar = ScaleBar(bar=BAR, **{component: {"pad": 3} if component != "text" else {"fontsize": 30}})
+    bar = ScaleBar(bar=BAR, **{component: {"pad": 3} if component == "aob" else {"fontsize": 30}})
     default = getattr(ScaleBar(bar=BAR), component)
     assert getattr(bar, component) != default
     with pytest.warns(UserWarning, match=f"{component} can't be turned off"):
         setattr(bar, component, False)
     assert getattr(bar, component) == default
+
+
+# This was cropped off, so it was removed, but older code may still have it
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/45
+@pytest.mark.parametrize("component", ["labels", "units"])
+def test_labels_and_units_reject_pad(new_map, component):
+    _, ax = new_map()
+    message = "use pad in aob instead"
+    for function in (scale_bar, dual_bars):
+        with pytest.raises(ValueError, match=message):
+            function(ax, bar=BAR, **{component: {"pad": 5}})
+    bar = ScaleBar(bar=BAR)
+    with pytest.raises(ValueError, match=message):
+        setattr(bar, component, {"pad": 5})
+    # The settings of one bar can still be used for another
+    assert "pad" not in getattr(bar, component)
+    scale_bar(ax, bar=BAR, **{component: getattr(bar, component)})
 
 
 def test_invalid_projection():

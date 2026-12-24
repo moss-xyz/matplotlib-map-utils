@@ -60,13 +60,6 @@ def draw_detail(ax, **kwargs):
 # The other options are used in both drawings, so only the option being tested is different
 
 
-# An option with a known bug: the marker has to be removed once it is fixed
-def known_bug(value):
-    return pytest.param(
-        value, marks=pytest.mark.xfail(strict=True, raises=AssertionError, reason="known bug: this option is ignored")
-    )
-
-
 FRAME = {"aob": {"edgecolor": "black"}}
 TICKS = {"style": "ticks"}
 MINOR = {"bar": {"max": 200, "major_div": 2, "minor_div": 2, "minor_type": "all"}}
@@ -145,7 +138,6 @@ OPTIONS = {
             "textcolors": ["red", "blue"],
             "rotation_mode": ("default", {"labels": {"rotation": 45}}),
             "sep": 20,
-            "pad": known_bug((20, FRAME)),
         },
     ),
     (draw_scale_bar, "units"): (
@@ -157,7 +149,6 @@ OPTIONS = {
             "textcolor": "red",
             "rotation_mode": ("default", {"units": {"rotation": 45}}),
             "sep": (20, {"units": {"loc": "opposite"}}),
-            "pad": known_bug((20, {"units": {"loc": "opposite"}} | FRAME)),
         },
     ),
     (draw_scale_bar, "text"): (
@@ -305,12 +296,10 @@ def merge(a, b):
 def cases():
     for (function, component), (_, options) in OPTIONS.items():
         for option, value in options.items():
-            marks = getattr(value, "marks", ())
-            value = value.values[0] if marks else value
             # Values can be tuples too, so only one that ends in a dictionary has other options
             value, others = value if isinstance(value, tuple) and isinstance(value[-1], dict) else (value, {})
             name = "-".join(filter(None, [function.__name__.removeprefix("draw_"), component, option]))
-            yield pytest.param(function, component, option, value, others, marks=marks, id=name)
+            yield pytest.param(function, component, option, value, others, id=name)
 
 
 @pytest.mark.parametrize("function, component, option, value, others", cases())
