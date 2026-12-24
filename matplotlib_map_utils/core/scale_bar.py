@@ -542,9 +542,8 @@ def scale_bar(
         major_elements.reverse()
 
     # Vertically stacking the elements
-    major_pack = matplotlib.offsetbox.VPacker(
-        children=major_elements, sep=_labels["sep"], pad=_labels["pad"], align=pack_align
-    )
+    # Only the space between them can be changed: any around the outside is cropped off when this is turned into an image
+    major_pack = matplotlib.offsetbox.VPacker(children=major_elements, sep=_labels["sep"], pad=0, align=pack_align)
 
     ##### UNITS (OPPOSITE ONLY) #####
     # This is only relevant if loc for units is set to opposite!
@@ -584,9 +583,7 @@ def scale_bar(
         if _labels["loc"] == "above":
             units_elements.reverse()
 
-        major_pack = matplotlib.offsetbox.VPacker(
-            children=units_elements, sep=_units["sep"], pad=_units["pad"], align=units_align
-        )
+        major_pack = matplotlib.offsetbox.VPacker(children=units_elements, sep=_units["sep"], pad=0, align=units_align)
 
     ##### RENDERING #####
     # Here, we have to render the scale bar as an image on the temporary fig and ax we made

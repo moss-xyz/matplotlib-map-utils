@@ -468,7 +468,6 @@ Some additional options are also available based on the the selected `style` of 
 | `rotation` | The rotation of the text in-place, expressed in degrees. Works in tandem with `rotation_mode` (below). | Any number between -360 and 360 |
 | `rotation_mode` | Changes how the rotation of the text occurs. Recommend looking at `matplotlib`'s documentation for details. |Either `anchor` or `default` |
 | `sep` | The amount of padding between the labels and the bar, in points. | Any positive number |
-| `pad` | The amount of padding around the combined bar and label text, in points. *Note that this is usually kept at 0, as the change is a little nuanced.* | Any positive number |
 
 === "Styles"
 
@@ -549,7 +548,6 @@ If `loc` is set to `opposite`, you can control its positioning independently:
 | Attribute | Description | Accepts |
 | :--- | :--- | :--- |
 | `sep` | The amount of padding between the units label and the bar, in points. | Any positive number |
-| `pad` | The amount of padding around the combined bar and units label text, in points. *Note that this is usually kept at 0, as the change is a little nuanced.* | Any positive number |
 
 === "Locations"
 

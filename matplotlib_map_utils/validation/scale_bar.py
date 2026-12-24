@@ -188,6 +188,17 @@ class ScaleBarBarModel(BaseModel):
         return defaults | data
 
 
+# This was meant to be the space around the whole bar, but it was cropped off, and other settings already do the same
+# Without this it would be ignored, instead of explaining what to use
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/45
+def _reject_pad(data: dict):
+    if "pad" in data:
+        raise ValueError(
+            "pad can't be set for the labels or units of a scale bar, and should be removed. "
+            "For space around the whole bar, use pad in aob instead. For space between the bar and its labels or units, use sep"
+        )
+
+
 class ScaleBarLabelsModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
     labels: Optional[Union[List[Any], Tuple[Any, ...]]] = None
@@ -205,7 +216,6 @@ class ScaleBarLabelsModel(BaseModel):
     rotation: Annotated[Optional[Union[float, int]], Field(ge=-360, le=360)] = None
     rotation_mode: Optional[RotationMode] = None
     sep: Annotated[Union[float, int], Field(ge=0)]
-    pad: Annotated[Union[float, int], Field(ge=0)]
 
     @model_validator(mode="before")
     @classmethod
@@ -214,6 +224,7 @@ class ScaleBarLabelsModel(BaseModel):
             data = {}
         if not isinstance(data, dict):
             return data
+        _reject_pad(data)
         size = data.pop("size", config.DEFAULT_SIZE)
         text_defaults = data.pop("text", None)
         defaults = sbd._DEFAULTS_SB[_get_size_key(size)][1]
@@ -253,7 +264,6 @@ class ScaleBarUnitsModel(BaseModel):
     rotation: Annotated[Optional[Union[float, int]], Field(ge=-360, le=360)] = None
     rotation_mode: Optional[RotationMode] = None
     sep: Annotated[Union[float, int], Field(ge=0)]
-    pad: Annotated[Union[float, int], Field(ge=0)]
 
     @model_validator(mode="before")
     @classmethod
@@ -262,6 +272,7 @@ class ScaleBarUnitsModel(BaseModel):
             data = {}
         if not isinstance(data, dict):
             return data
+        _reject_pad(data)
         size = data.pop("size", config.DEFAULT_SIZE)
         text_defaults = data.pop("text", None)
         defaults = sbd._DEFAULTS_SB[_get_size_key(size)][2]
@@ -385,7 +396,6 @@ class ScaleBarLabelsDict(TypedDict, total=False):
     rotation: float | int
     rotation_mode: RotationMode
     sep: float | int
-    pad: float | int
 
 
 class ScaleBarUnitsDict(TypedDict, total=False):
@@ -401,7 +411,6 @@ class ScaleBarUnitsDict(TypedDict, total=False):
     rotation: float | int
     rotation_mode: RotationMode
     sep: float | int
-    pad: float | int
 
 
 class ScaleBarTextDict(TypedDict, total=False):
