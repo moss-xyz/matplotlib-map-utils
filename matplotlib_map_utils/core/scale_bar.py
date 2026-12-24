@@ -256,6 +256,10 @@ class ScaleBar(matplotlib.artist.Artist):
 
     # Just the image of the bar, without the box that places it on the map
     def _create_image(self, ax, renderer=None):
+        return self._create_image_and_gap(ax, renderer)[0]
+
+    # The gap is only needed by dual_bars(): see _render_as_image()
+    def _create_image_and_gap(self, ax, renderer=None):
         self._apply_text()
         # Prefer renderer dpi, so exports stay sharp when savefig(dpi=...) differs from the figure construction dpi.
         raster_dpi, raster_dpi_scale = _resolve_raster_dpi(self._bar, ax.get_figure(), renderer=renderer)
@@ -330,6 +334,8 @@ def _create_bar(ax, style, bar, units, labels, raster_dpi):
     bar_artists = []
     if layout.spacer is not None:
         bar_artists.append(_make_space(layout.spacer, layout.height))
+    # Where the first box (or all of the ticks) will be added
+    first_part = len(bar_artists)
 
     # Colors are repeated until there are enough for each of the boxes or ticks
     if style == "boxes":
@@ -347,6 +353,8 @@ def _create_bar(ax, style, bar, units, labels, raster_dpi):
     # If the units text is supposed to be aligned with the bar, then we add it to the end of the list in its own container
     if units["loc"] == "bar":
         bar_artists.append(_make_text(layout.units, "center_baseline", units["textcolor"], units))
+
+    first_part = bar_artists[first_part]
 
     ##### LABEL CONSTRUCTION #####
     label_textcolors = _expand_list(labels["textcolors"], len(layout.labels), how="cycle")
@@ -393,13 +401,13 @@ def _create_bar(ax, style, bar, units, labels, raster_dpi):
     # AOB will contain the final artist
     aob_box = matplotlib.offsetbox.AnchoredOffsetbox(loc="center", child=major_pack, frameon=False, pad=0, borderpad=0)
     # Function that will handle invisibly rendering our object, returning an image
-    img_scale_bar = _render_as_image(fig_temp, ax_temp, aob_box, bar["rotation"])
+    img_scale_bar, gap = _render_as_image(fig_temp, ax_temp, aob_box, bar["rotation"], first_part, bar["reverse"])
 
     ##### FINAL RENDER #####
 
     # Placing the image in an OffsetBox, while rotating if desired
     # We have to set the zoom level to be relative to the DPI as well (image is in pixels)
-    return matplotlib.offsetbox.OffsetImage(
+    offset_image = matplotlib.offsetbox.OffsetImage(
         img_scale_bar,
         origin="upper",
         zoom=72 / fig_temp.dpi,
@@ -407,6 +415,7 @@ def _create_bar(ax, style, bar, units, labels, raster_dpi):
         dpi_cor=bar.get("dpi_cor", True),
         resample=bar.get("resample", False),
     )
+    return offset_image, gap
 
 
 # This is a convenience function for creating two scale bars, with different units, aligned with each other
@@ -443,11 +452,11 @@ def dual_bars(
     ticks_loc = ["above", "below"]
     # Creating each bar in turn
     bars = []
-    for unit, max, length, major_div, minor_div, label_loc, tick_loc in zip(
+    for unit, bar_max, length, major_div, minor_div, label_loc, tick_loc in zip(
         units_dual, bar_maxes, bar_lengths, major_divs, minor_divs, labels_loc, ticks_loc
     ):
         # Making the settings for each possible selection
-        bar_settings = {"unit": unit, "max": max, "length": length, "major_div": major_div, "minor_div": minor_div}
+        bar_settings = {"unit": unit, "max": bar_max, "length": length, "major_div": major_div, "minor_div": minor_div}
         if style == "ticks":
             bar_settings["tick_loc"] = tick_loc
         # None and True both mean "use the defaults", but the location still needs to be set
@@ -466,7 +475,7 @@ def dual_bars(
                 zorder=zorder,
             )
         )
-    images = [b._create_image(ax) for b in bars]
+    images, gaps = zip(*(b._create_image_and_gap(ax) for b in bars))
     # Everything apart from the units and divisions is the same for both, so either can be used for the rest
     first = bars[0]
 
@@ -474,22 +483,24 @@ def dual_bars(
     # First need to know if we pack vertically or horizontally
     bar_vertical = _config_bar_vert(first.bar["rotation"])
     packer = matplotlib.offsetbox.VPacker if bar_vertical == False else matplotlib.offsetbox.HPacker
-    if first.bar["reverse"] == True:
-        align = "right" if bar_vertical == False else "top"
-    else:
-        align = "left" if bar_vertical == False else "bottom"
+    # The bars are lined up by where they start, which depends on how many quarter turns they have been given
+    # rotation is anti-clockwise, so the left side becomes the bottom, then the right, and then the top
+    sides = ["left", "bottom", "right", "top"]
+    align = sides[(round(first.bar["rotation"] / 90) + (2 if first.bar["reverse"] == True else 0)) % 4]
+
+    ##### NUDGING #####
+    # The first label is often wider than the start of the bar, by a different amount for each one
+    # So blank pixels are added to whichever has the smaller gap, until both are the same
+    for image, gap in zip(images, gaps):
+        blank = max(gaps) - gap
+        if blank > 0:
+            height = (blank * (align == "top"), blank * (align == "bottom"))
+            width = (blank * (align == "left"), blank * (align == "right"))
+            image.set_data(numpy.pad(numpy.asarray(image.get_data()), (height, width, (0, 0))))
 
     # Packing the bars together, with a separator between them
     # The separator is a fixed size, and is not scaled with the bars - it represents the space between them
-    pack = packer(children=images, align=align, pad=pad, sep=sep)
-
-    ##### NUDGING #####
-    # Finding if and how much we need to nudge either image
-    # The box is left see-through for this, as it works by finding where the bars start
-    hidden = {"facecolor": None, "edgecolor": None, "alpha": None}
-    _align_dual(
-        ax, _create_box(pack, first.location, first.aob | hidden, first.zorder), bar_vertical, first.bar["reverse"]
-    )
+    pack = packer(children=list(images), align=align, pad=pad, sep=sep)
 
     ##### FINAL RENDER #####
     # If desired, we can just return the final packer
@@ -646,84 +657,11 @@ def _make_text(layout, va, color, settings):
     return area
 
 
-# During testing, noticed some issues with odd/prime numbers of divs causing misalignment of the bars by ~1 pixel
-# So this is intended to check for alignment
-def _align_dual(ax, artist, bar_vertical, reverse):
-    # First, making a temporary axis to render the image
-    fig_temp, ax_temp = _temp_figure(ax=ax)
-    # Then, rendering the image, and getting back a 2D array
-    img_temp = _render_as_image(fig_temp, ax_temp, copy.deepcopy(artist), rotation=0, remove=True)
-    # Getting the image as an array
-    arr_temp = numpy.array(img_temp)
-    # Now, comparing when the top and bottom bars (or left and right) start to each other
-    # This is done by finding the midpoint of the image (should be symmetric), and then looking ~15 pixels up and down the image
-    if bar_vertical == True:
-        dim = 1
-    else:
-        dim = 0
-    midpoint = arr_temp.shape[dim] // 2
-    dim_top = int(midpoint + 15)
-    dim_bot = int(midpoint - 15)
-
-    # Now, for each row at the specified height (or each column at the specified width for vertical artists),
-    # find the first non-transparent pixel
-    if bar_vertical == True:
-        slice_top = arr_temp[:, dim_top, :].copy()
-        slice_bot = arr_temp[:, dim_bot, :].copy()
-    else:
-        slice_top = arr_temp[dim_top, :, :].copy()
-        slice_bot = arr_temp[dim_bot, :, :].copy()
-    # We'll need to work backwards if reverse == True
-    if reverse == True:
-        slice_top = numpy.flip(slice_top, axis=dim)
-        slice_bot = numpy.flip(slice_bot, axis=dim)
-    # Now iterating through each slice to find the index of the first non-transparent pixel
-    xtop = -1
-    xbot = -1
-    for it, pt in enumerate(slice_top):
-        if pt[3] > 20:
-            xtop = it
-            break
-    for ib, pb in enumerate(slice_bot):
-        if pb[3] > 20:
-            xbot = ib
-            break
-    # Finding the difference
-    # If we weren't able to determine the right nudge amount, just return the original artist
-    if xtop == -1 or xbot == -1 or xtop == xbot:
-        return artist
-    # Otherwise we are just calculating the difference in pixels,
-    # Which is the number of blank rows/columns we need to add to align
-    else:
-        diff = xtop - xbot
-
-    # Now, adding a row/column of blank pixels to create the alignment, as needed
-    # Getting the child artist we need
-    if diff < 0:
-        child = artist.get_child().get_children()[1]
-    else:
-        child = artist.get_child().get_children()[0]
-    # Creating the dimension of blank row/columns
-    if bar_vertical == True:
-        to_append = numpy.array([[[255, 0, 0, 0]] * child.get_data().shape[1]] * abs(diff))
-        axis_append = 0
-    else:
-        to_append = numpy.array([[[255, 0, 0, 0]] * abs(diff)] * child.get_data().shape[0])
-        axis_append = 1
-    # Appending the blank row/column to the child artist
-    if reverse == True:
-        child.set_data(numpy.concatenate((child.get_data(), to_append), axis=axis_append))
-    else:
-        child.set_data(numpy.concatenate((to_append, child.get_data()), axis=axis_append))
-    # Returning the new 2-bar artist
-    return artist
-
-
-# A function that handles invisibly rendering an artist and returning its image
-def _render_as_image(fig, ax, artist, rotation, add=True, remove=True, close=True):
-    # If needed, adding the artist to the axis
-    if add == True:
-        ax.add_artist(artist)
+# A function that handles invisibly rendering a bar and returning its image
+# Also returns the gap, in pixels, between the edge of the image and the start of the bar (where it is zero)
+# first_part is the first box, or all of the ticks, which is used to find that
+def _render_as_image(fig, ax, artist, rotation, first_part, reverse):
+    ax.add_artist(artist)
     # Render directly with Agg; a prior draw_without_rendering() can override
     # temporary figure DPI in some wrappers (e.g., UltraPlot), which makes
     # raster_dpi ineffective.
@@ -734,18 +672,27 @@ def _render_as_image(fig, ax, artist, rotation, add=True, remove=True, close=Tru
     rgba = numpy.asarray(canvas.buffer_rgba())
     # Converts the array to a PIL image object
     img = PIL.Image.fromarray(rgba)
+
+    # Finding where the bar starts, from the row of pixels through the middle of it
+    # This is done before rotating, so that the bar is always horizontal, and only needs to be looked for on one side
+    extent = first_part.get_window_extent(canvas.get_renderer())
+    row = rgba[int(rgba.shape[0] - (extent.y0 + extent.y1) / 2), :, 3]
+    # Ignoring pixels that are almost transparent, which are from smoothing the edge
+    visible = numpy.flatnonzero(row > 20)
+    left, _, right, _ = img.getbbox()
+    if len(visible) == 0:
+        gap = 0
+    else:
+        gap = int(right - 1 - visible[-1] if reverse == True else visible[0] - left)
+
     # Rotates the image
     img = img.rotate(rotation, expand=True)
     # Crops the transparent pixels out of the image
     img = img.crop(img.getbbox())
-    # If needed, removing the artist from the axis
-    if remove == True:
-        artist.remove()
-    # If needed, closing the figure, to ensure it doesn't render
-    if close == True:
-        matplotlib.pyplot.close(fig)
-    # Returning the image
-    return img
+    # Closing the figure, to ensure it doesn't render
+    artist.remove()
+    matplotlib.pyplot.close(fig)
+    return img, gap
 
 
 def _resolve_raster_dpi(bar, fig, renderer=None):

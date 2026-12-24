@@ -76,6 +76,10 @@ Three more projects assisted with the creation of this package:
 
 		- **Scale Bar**: labels are no longer missing from bars with certain numbers of divisions, such as `major_div=3` with `minor_div=3`. *If your bar was affected, it will now have more labels.* The units are also no longer missing when using `minor_type="first"` and `loc="text"` with a single major division.
 
+		- **Scale Bar**: `dual_bars()` no longer crashes for the smallest sizes, and the start of both bars now lines up at every size, resolution, and quarter turn. *Existing pairs of bars may move slightly, or by a lot if they were far apart, which happened to large sizes at a high resolution.*
+
+		- **Scale Bar**: using `labels={"format": ""}` with `units={"loc": "text"}` no longer crashes.
+
 		- **Scale Bar**: `pad` has been removed from the `labels` and `units` settings, as it did nothing on most bars ([#45](https://github.com/moss-xyz/matplotlib-map-utils/issues/45)). **If your code sets it, it will now raise an error, and `pad` should be deleted from those settings.** For space around the whole bar, use `aob={"pad": ...}`; for space between the bar and its text, use `sep`. *The only bars that will look different without it are those with `units={"loc": "opposite"}`, where the `pad` of `labels` moved the units away from the bar: use the `sep` of `units` instead.*
 
 		- **Scale Bar**: `scale_bar()` now returns the `ScaleBar` that it adds to the map, as `north_arrow()` already did, so that it can be changed or removed later.

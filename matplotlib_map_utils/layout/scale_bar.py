@@ -121,7 +121,8 @@ def _layout_labels(segments, labels, only_label, reverse, units_label) -> list[T
     # If the user wants the units label to appear alongside the text, we will append it here
     if units_label is not None:
         if segments[-1]["label"] is not None:
-            segments[-1]["label"] += f" {units_label}"
+            # Not +=, as the label is still a number if labels["format"] is empty
+            segments[-1]["label"] = f"{segments[-1]['label']} {units_label}"
         else:
             segments[-1]["label"] = units_label
 
