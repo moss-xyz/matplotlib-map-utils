@@ -15,6 +15,7 @@ If you already have the `dev` group installed, `pytest` is all you need (though 
 | `test_inset_map.py` | Placement and size, extent and detail indicators, `inset_usa()` |
 | `test_arguments.py` | That arguments are in the same order everywhere, and invalid sizes raise an error |
 | `test_options.py` | That every option in every component changes the drawing when it is changed on its own |
+| `test_properties.py` | That changing a setting on an existing object does the same as setting it from the start, and that copies work |
 | `test_usa.py` | The `USA` filtering utility |
 
 `test_options.py` fails if an option is added without a test: add it to `OPTIONS`, along with a value that should look different to the default.

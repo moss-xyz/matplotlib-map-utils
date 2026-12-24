@@ -140,7 +140,7 @@ Some notes:
 
 	* The `value` you want to filter by
 
-	* (Optional) The list-of-dicts you want to filter (if left blank, will filter all valid states/territories)
+	* (Optional) The list-of-dicts you want to filter (if left blank, will filter all valid states/territories, or every entry for `filter_valid()`)
 
 	* `to_return`, which accepts the same arguments that `filter()` does
 
