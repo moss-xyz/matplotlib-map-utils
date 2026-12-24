@@ -177,6 +177,30 @@ def test_dual_bars_without_labels(new_map, pixels, kwargs):
     assert numpy.array_equal(pixels(fig), pixels(fig_empty))
 
 
+# Up to v4.1.4 this crashed for small bars, and large ones ended up nowhere near each other
+@pytest.mark.parametrize("size, dpi", [("xs", 50), ("xs", 100), ("sm", 72), ("md", 100), ("lg", 300), ("xl", 200)])
+@pytest.mark.parametrize("style", ["boxes", "ticks"])
+@pytest.mark.parametrize(
+    "bar, start", [({}, "left"), ({"reverse": True}, "right"), ({"rotation": 90}, "bottom"), ({"rotation": -90}, "top")]
+)
+def test_dual_bars_start_in_the_same_place(new_map, size, dpi, style, bar, start):
+    # Each bar is a different color to the text, so that it can be found in the image
+    colors = {"facecolors": "red", "edgecolors": "red", "tickcolors": "red", "basecolors": "red"}
+    fig, ax = new_map(figsize=(5, 5), ylim=(0, 500_000))
+    fig.set_dpi(dpi)
+    pack = dual_bars(ax, draw=False, return_aob=False, size=size, style=style, bar=BAR | colors | bar)
+    assert pack.align == start
+    starts = []
+    for image in pack.get_children():
+        pixels = numpy.asarray(image.get_data()).astype(int)
+        is_bar = (pixels[..., 0] > 150) & (pixels[..., 1] < 100) & (pixels[..., 3] > 20)
+        across = numpy.flatnonzero(is_bar.any(axis=1 if start in ("top", "bottom") else 0))
+        length = is_bar.shape[0 if start in ("top", "bottom") else 1]
+        starts.append(across[0] if start in ("left", "top") else length - 1 - across[-1])
+    # The edges are smoothed, so may be a different color for one pixel
+    assert abs(starts[0] - starts[1]) <= 1
+
+
 # Every component is needed to make a scale bar, so False can't hide them: it warns, and means the same as None
 # From v4.1.0 to v4.1.3 these crashed, see https://github.com/moss-xyz/matplotlib-map-utils/issues/35
 @pytest.mark.parametrize("function", [scale_bar, dual_bars])
@@ -349,6 +373,13 @@ def test_segment_custom_labels():
     with pytest.warns(UserWarning, match="Fewer labels"):
         segments = _config_seg(100, 1, 2, 1, "none", "major", ["start", 50], ".1f", True)
     assert [s["label"] for s in segments] == ["start", "50", None]
+
+
+# Up to v4.1.4 this crashed, as the label is still a number if it isn't formatted
+def test_units_can_be_added_to_labels_without_a_format(new_map):
+    fig, ax = new_map()
+    scale_bar(ax, bar=BAR | {"max": 100}, labels={"format": ""}, units={"loc": "text"})
+    fig.canvas.draw()
 
 
 def test_too_many_custom_labels():
