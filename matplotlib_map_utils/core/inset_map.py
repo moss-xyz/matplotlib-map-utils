@@ -20,14 +20,11 @@ import matplotlib.patches
 # Math packages
 import numpy
 
-# Geo packages
-import pyproj
-import shapely
-
 # The information contained in our helper scripts (validation and defaults)
 from pydantic import TypeAdapter
 
 from .. import config
+from ..layout.inset_map import _connect_corners, _find_extent, _place_inset
 from ..validation import inset_map as imt
 
 ### CLASSES ###
@@ -663,68 +660,21 @@ def inset_map(
     else:
         pad_x, pad_y = _pad, _pad
 
-    ## RESIZING ##
-    # Getting the current dimensions of the parent axis in inches (ignoring ticks and labels - just the axis itself)
-    parent_axis_bbox = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
-
-    # Expressing the desired height and width of the inset map as a fraction of the parent
-    # We do this because, later on, we're assuming everything is in ax.transAxes
-    # which ranges from 0 to 1, as a fraction of the parent axis
-    inset_width = inset_width / parent_axis_bbox.width
-    inset_height = inset_height / parent_axis_bbox.height
-    # and doing the same for the padding
-    pad_x = pad_x / parent_axis_bbox.width
-    pad_y = pad_y / parent_axis_bbox.height
-
     ## PLACEMENT ##
-    # Calculating the start coordinate (which is always the bottom-left corner) of the inset map
-    # based on the desired location, padding (inches) from the side, and the height and width of the inset map
-    if coords is None:
-        # Padding isn't needed in a direction that the inset is centered in, as it isn't next to an edge
-        # First, the x coordinate
-        if location in ["upper left", "center left", "lower left"]:
-            x = pad_x
-        elif location in ["upper center", "center", "lower center"]:
-            x = (1 - inset_width) / 2
-        elif location in ["upper right", "center right", "lower right"]:
-            x = 1 - (inset_width + pad_x)
-        # Then the y coordinate
-        if location in ["upper left", "upper center", "upper right"]:
-            y = 1 - (inset_height + pad_y)
-        elif location in ["center left", "center", "center right"]:
-            y = (1 - inset_height) / 2
-        elif location in ["lower left", "lower center", "lower right"]:
-            y = pad_y
-    # If coordinates are passed, calculate references with respect to that
-    # NOTE: in this case, padding is ignored!
-    else:
-        # Transforming the passed coordinates to transAxes coordinates
-        if transform is not None and transform != ax.transAxes:
-            # Coords needs to be x,y
-            coords = transform.transform(coords)  # Transforming the coordinates to display units
-            coords = ax.transAxes.inverted().transform(coords)  # Converting back to ax.transAxes
-        # Now coords can be treated as basically an offset value
-        # Here, we use inset_width and inset_height, because we are expressing everything in relative axis units
-        # That's what the transformations were for!
-        # First, the x coordinate
-        if location in ["upper left", "center left", "lower left"]:
-            x = coords[0]
-        elif location in ["upper center", "center", "lower center"]:
-            x = coords[0] - (inset_width / 2)
-        elif location in ["upper right", "center right", "lower right"]:
-            x = coords[0] - inset_width
-        # Then the y coordinate
-        if location in ["upper left", "upper center", "upper right"]:
-            y = coords[1] - inset_height
-        elif location in ["center left", "center", "center right"]:
-            y = coords[1] - (inset_height / 2)
-        elif location in ["lower left", "lower center", "lower right"]:
-            y = coords[1]
+    # Transforming the passed coordinates to transAxes coordinates, if they aren't already
+    if coords is not None and transform is not None and transform != ax.transAxes:
+        # Coords needs to be x,y
+        coords = transform.transform(coords)  # Transforming the coordinates to display units
+        coords = ax.transAxes.inverted().transform(coords)  # Converting back to ax.transAxes
+
+    # Getting the current dimensions of the parent axis in inches (ignoring ticks and labels - just the axis itself)
+    parent = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
+    bounds = _place_inset((parent.width, parent.height), location, (inset_width, inset_height), (pad_x, pad_y), coords)
 
     ## DRAWING ##
     # Creating the new inset map with the specified height, width, and location
     # by default, inset_axes requires everything to be in ax.transAxes coordinates
-    iax = ax.inset_axes([x, y, inset_width, inset_height], zorder=zorder, **kwargs)
+    iax = ax.inset_axes(bounds, zorder=zorder, **kwargs)
 
     # We also set the anchor here, such that it stays fixed when any resizing takes place
     loc_anchors = {
@@ -800,37 +750,9 @@ def indicate_extent(
     fig = pax.get_figure()
     fig.draw_without_rendering()
 
-    # Get the limits of the bounds axis (which will be in its own crs)
-    ymin, ymax = bax.get_ylim()
-    yrange = abs(ymax - ymin)
-    xmin, xmax = bax.get_xlim()
-    xrange = abs(xmax - xmin)
-
-    # Buffering the points, if desired
-    # Note that this is treated as a percentage increase/decrease!
-    if pad is not None and isinstance(pad, (float, int)):
-        pad_data = min(yrange, xrange) * pad
-    else:
-        pad_data = 0
-
-    # Converting it into a tuple of coordinates
-    # in the order of lower-left, upper-left, upper-right, lower-right
-    extent_corners = [
-        (xmin - pad_data, ymin - pad_data),
-        (xmin - pad_data, ymax + pad_data),
-        (xmax + pad_data, ymax + pad_data),
-        (xmax + pad_data, ymin - pad_data),
-    ]
-
-    # Converting the points
-    # This is now ready to be plotted on the parent axis, if desired
-    transform_crs = pyproj.Transformer.from_crs(bcrs, pcrs, always_xy=True)
-    extent_points = numpy.array([transform_crs.transform(p[0], p[1]) for p in extent_corners])
-    extent_shape = shapely.Polygon(extent_points)
-
-    # Straightening the points if desired
-    if straighten == True:
-        extent_shape = shapely.envelope(extent_shape)
+    # Finding where the bounds axis is on the plotting axis
+    # The limits of the bounds axis will be in its own crs
+    extent_shape = _find_extent(bax.get_xlim(), bax.get_ylim(), bcrs, pcrs, pad=pad, straighten=straighten)
 
     # Creating the patch, even if it isn't plotted, as it can also be returned
     # Note that the alpha ONLY applies to the facecolor!
@@ -1023,39 +945,6 @@ def inset_usa(
 
     # Finally, returning everything
     return to_return
-
-
-# This decides which corners of the extent and the inset should be connected by indicate_detail,
-# so that the lines never cut through either box
-# Returns a list of [extent corner, inset corner] pairs
-def _connect_corners(corners_extent, corners_inset):
-    extent = [tuple(c) for c in corners_extent]
-    inset = [tuple(c) for c in corners_inset]
-
-    # If the boxes are next to each other (axis 0) or above each other (axis 1), connect the edges that face each other
-    for axis, other in [(0, 1), (1, 0)]:
-        by_axis = [sorted(box, key=lambda c: c[axis]) for box in (extent, inset)]
-        by_other = [sorted(c[other] for c in box) for box in (extent, inset)]
-        lines_up = by_other[0][0] <= by_other[1][-1] and by_other[1][0] <= by_other[0][-1]
-        if lines_up and by_axis[0][0][axis] > by_axis[1][-1][axis]:
-            facing = by_axis[0][:2], by_axis[1][-2:]
-        elif lines_up and by_axis[0][-1][axis] < by_axis[1][0][axis]:
-            facing = by_axis[0][-2:], by_axis[1][:2]
-        else:
-            continue
-        return [list(pair) for pair in zip(*(sorted(edge, key=lambda c: c[other]) for edge in facing))]
-
-    # Otherwise they are diagonal: draw the convex hull around both boxes,
-    # and use the two edges of it that go from one box to the other
-    hull = list(shapely.MultiPoint(extent + inset).convex_hull.exterior.coords)
-    connections = []
-    for start, end in zip(hull, hull[1:]):
-        if (start in extent) != (end in extent):
-            connections.append([start, end] if start in extent else [end, start])
-
-    # If the boxes overlap there can be more than two, or none (if one is inside of the other)
-    # There is no good way to connect those, so no lines are drawn
-    return connections if len(connections) == 2 else []
 
 
 # This retrieves the position of the inset axes (iax)
