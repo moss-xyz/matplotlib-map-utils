@@ -173,6 +173,22 @@ def test_false_uses_the_defaults(new_map, pixels, component):
     assert numpy.array_equal(pixels(fig_default), pixels(fig_property))
 
 
+# These settings never did anything, so they were removed, but older code may still have them
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/46
+@pytest.mark.parametrize("component", ["base", "fancy", "label"])
+def test_parts_reject_zorder(new_map, component):
+    _, ax = new_map()
+    message = "use the zorder argument of the arrow itself"
+    with pytest.raises(ValueError, match=message):
+        north_arrow(ax, **{component: {"zorder": 5}})
+    arrow = NorthArrow()
+    with pytest.raises(ValueError, match=message):
+        setattr(arrow, component, {"zorder": 5})
+    # The settings of one arrow can still be used for another
+    assert "zorder" not in getattr(arrow, component)
+    north_arrow(ax, **{component: getattr(arrow, component)})
+
+
 def test_drawing_twice_is_stable(new_map, pixels):
     fig, ax = new_map(**AWAY)
     north_arrow(ax, rotation={"crs": 3520, "reference": "center"})
