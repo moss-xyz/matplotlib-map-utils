@@ -1,9 +1,12 @@
+import textwrap
 import pygris
 import geopandas
 import pyproj
 import shapely
+import PIL.Image
 import contextily
 import matplotlib.pyplot
+import matplotlib.patheffects
 from matplotlib_map_utils.core import north_arrow, scale_bar, ScaleBar, inset_map, indicate_detail, indicate_extent, dual_bars
 from matplotlib_map_utils.utils import USA
 
@@ -30,7 +33,7 @@ contiguous = states.query(f"GEOID in {usa.filter_contiguous(True)}")
 georgia = states.query(f"GEOID == '{usa.filter_abbr("GA")}'")
 
 # Making a map of Georgia
-fig, ax = new_map(figsize=(10,10))
+fig, ax = new_map(figsize=(10,10), dpi=200)
 georgia.buffer(75000).plot(ax=ax, facecolor="none", edgecolor="none") # this helps us "zoom out" a bit
 georgia.plot(ax=ax, edgecolor="black", facecolor="none")
 
@@ -53,11 +56,37 @@ na = north_arrow(ax=ax, location="upper left", scale=0.5, rotation={"degrees":0}
 # sb = scale_bar(ax=ax, style="boxes", location="lower left", bar={"length":2, "projection":3857}, text={"fontsize":8})
 db = dual_bars(ax=ax, style="boxes", location="lower left", 
                bar={"rotation":0, "reverse":False, "projection":3857}, 
-							 text={"fontsize": 8}, units={"loc":"text"})
+							 text={"fontsize": 8}, units={"loc":"text"}, sep=1.5)
+
+# Adding place names ourselves, as the text in a basemap is part of its image, and is blurry or tiny once resized
+def add_places(ax, places, fontsize):
+    to_map = pyproj.Transformer.from_crs(4326, 3857, always_xy=True)
+    for name, (lat, lon) in places.items():
+        xy = to_map.transform(lon, lat)
+        ax.plot(*xy, "o", color="#555555", markersize=fontsize/3, scalex=False, scaley=False)
+        ax.annotate(name, xy, xytext=(0, fontsize/3), textcoords="offset points", ha="center", va="bottom", fontsize=fontsize, color="#444444",
+                    path_effects=[matplotlib.patheffects.withStroke(linewidth=2, foreground="white")])
+
+add_places(ax, {
+    "Albany": (31.58, -84.16), "Athens": (33.96, -83.38), "Augusta": (33.47, -81.97), "Brunswick": (31.15, -81.49),
+    "Chattanooga": (35.05, -85.31), "Columbus": (32.46, -84.99), "Dothan": (31.22, -85.39), "Greenville": (34.85, -82.40),
+    "Macon": (32.84, -83.63), "Savannah": (32.08, -81.09), "Tallahassee": (30.44, -84.28), "Valdosta": (30.83, -83.28),
+}, fontsize=8)
+add_places(aax, {"Atlanta": (33.75, -84.39), "Decatur": (33.77, -84.30), "East Point": (33.68, -84.44), "Smyrna": (33.88, -84.51)}, fontsize=6)
 
 # Adding contextily basemaps
-contextily.add_basemap(ax, attribution="", source=contextily.providers.CartoDB.Voyager)
-contextily.add_basemap(cax, attribution="", source=contextily.providers.CartoDB.VoyagerNoLabels)
-contextily.add_basemap(aax, attribution="", source=contextily.providers.CartoDB.Voyager)
+# This one doesn't need an API key (CARTO's now do), and has no labels of its own
+# zoom_adjust gets more detailed tiles than contextily would choose, so that they are shrunk to fit instead of stretched
+# Except for Atlanta, as the more detailed tiles don't exist there
+basemap = contextily.providers.Esri.OceanBasemap
+for a, zoom_adjust in ((ax, 1), (cax, 1), (aax, -1)):
+    contextily.add_basemap(a, attribution="", source=basemap, zoom_adjust=zoom_adjust, interpolation="antialiased")
+# The credit is added separately, as contextily would place it underneath the scale bar
+ax.text(0.71, 0.007, textwrap.fill(basemap["attribution"], 60), transform=ax.transAxes, ha="right", va="bottom", fontsize=5, color="#444444")
 
 matplotlib.pyplot.savefig("./bigmap_w_elements.png", bbox_inches="tight")
+# Limiting the image to 256 colours, as it is otherwise 3.7 MB, which is slow to load on the home page
+# The default method turns the red extent indicator brown, as it is such a small part of the image
+image = PIL.Image.open("./bigmap_w_elements.png").convert("RGB")
+image = image.quantize(256, method=PIL.Image.Quantize.MAXCOVERAGE, kmeans=3, dither=PIL.Image.Dither.NONE)
+image.save("./bigmap_w_elements.png", optimize=True)
