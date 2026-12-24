@@ -151,44 +151,30 @@ class USA:
         to_return: Union[returns, List[returns]] = "fips",
     ):
 
-        # Getting a copy of our jurisdictions, which will be filtered each time
-        filter_juris = self.jurisdictions.copy()
+        # Starting from every entry (even the invalid ones, in case those are what is being asked for)
+        filter_juris = self._all.copy()
 
-        # Starting with an initial valid filtering
-        # Which will drop invalid FIPS codes 03, 07, 14, 43, and 52
-        if (valid is not None) and (len(filter_juris) > 0):
-            filter_juris = self.filter_valid(valid, filter_juris, to_return="_ignore")
-
-        # Going through each step
-        if (fips is not None) and (len(filter_juris) > 0):
-            filter_juris = self.filter_fips(fips, filter_juris, to_return="_ignore")
-
-        if (name is not None) and (len(filter_juris) > 0):
-            filter_juris = self.filter_name(name, filter_juris, to_return="_ignore")
-
-        if (abbr is not None) and (len(filter_juris) > 0):
-            filter_juris = self.filter_abbr(abbr, filter_juris, to_return="_ignore")
-
-        if (state is not None) and (len(filter_juris) > 0):
-            filter_juris = self.filter_state(state, filter_juris, to_return="_ignore")
-
-        if (contiguous is not None) and (len(filter_juris) > 0):
-            filter_juris = self.filter_contiguous(contiguous, filter_juris, to_return="_ignore")
-
-        if (territory is not None) and (len(filter_juris) > 0):
-            filter_juris = self.filter_territory(territory, filter_juris, to_return="_ignore")
-
-        if (region is not None) and (len(filter_juris) > 0):
-            filter_juris = self.filter_region(region, filter_juris, to_return="_ignore")
-
-        if (division is not None) and (len(filter_juris) > 0):
-            filter_juris = self.filter_division(division, filter_juris, to_return="_ignore")
-
-        if (omb is not None) and (len(filter_juris) > 0):
-            filter_juris = self.filter_omb(omb, filter_juris, to_return="_ignore")
-
-        if (bea is not None) and (len(filter_juris) > 0):
-            filter_juris = self.filter_bea(bea, filter_juris, to_return="_ignore")
+        # Going through each filter, in order
+        # valid is first, as invalid entries don't have a value for most of the others
+        steps = [
+            (valid, self.filter_valid),
+            (fips, self.filter_fips),
+            (name, self.filter_name),
+            (abbr, self.filter_abbr),
+            (state, self.filter_state),
+            (contiguous, self.filter_contiguous),
+            (territory, self.filter_territory),
+            (region, self.filter_region),
+            (division, self.filter_division),
+            (omb, self.filter_omb),
+            (bea, self.filter_bea),
+        ]
+        for value, step in steps:
+            if value is not None:
+                filter_juris = step(value, filter_juris, to_return="_ignore")
+                # If nothing is left then there is nothing more to filter (and the step has already warned about it)
+                if filter_juris is None:
+                    return None
 
         # Final step is to process the input based on to_return
         # and then return it!
@@ -211,6 +197,8 @@ class USA:
 
     # Shortcuts for filtering based on valid, state, contiguous, and territory
     def filter_valid(self, valid: bool, to_filter=None, to_return="fips"):
+        # Unlike the other filters, this can't start from the valid jurisdictions, or False would never find anything
+        to_filter = self._all if to_filter is None else to_filter
         return self._filter_bool(valid, "valid", to_filter, to_return)
 
     def filter_state(self, state: bool, to_filter=None, to_return="fips"):

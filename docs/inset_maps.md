@@ -153,7 +153,7 @@ There are four primary settings that must be supplied each time an inset map is 
 | :--- | :--- | :--- |
 | `size` | The default size profile, which determines the default values for `imsize` and `pad`. See the *Setting Size* section for details. | Any of `"xs"`, `"sm"`, `"md"`, `"lg"`, `"xl"` |
 | `imsize` | What size you want the inset map to be, *in inches* | Either a single positive number to create a square plot, or a tuple of 2 numbers to specify `(width, height)` |
-| `pad` | The space you want between the inset map and the edge of the parent plot, *in inches* | Either a single number to have even padding on both the x- and y-axis, or a tuple of 2 numbers to specify `(x, y)` padding |
+| `pad` | The space you want between the inset map and the edge of the parent plot, *in inches*. Not used in a direction that the inset is centered in (such as the x-axis for `upper center`) | Either a single number to have even padding on both the x- and y-axis, or a tuple of 2 numbers to specify `(x, y)` padding |
 | `zorder` | (new as of `v3.1.0`) The zorder of the final inset map artist, which can be used to bring the artist forward / place it behind other axis artists. | Any number; the default value is 99 |
 
 === "Locations"

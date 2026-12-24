@@ -1,3 +1,7 @@
+import fractions
+import io
+
+import matplotlib.offsetbox
 import matplotlib.pyplot
 import numpy
 import pyproj
@@ -64,6 +68,13 @@ def test_image_dual(new_map, check_image, style):
     check_image(fig, f"dual_bars_{style}")
 
 
+def test_image_dual_vertical(new_map, check_image):
+    fig, ax = new_map(ylim=(0, 500_000), figsize=(3, 3))
+    bar = BAR | {"minor_type": "none", "rotation": 90}
+    dual_bars(ax, location="center", bar=bar, bar_maxes=[100, 150], major_divs=[2, 3])
+    check_image(fig, "dual_bars_vertical")
+
+
 ### DRAWING ###
 
 
@@ -109,6 +120,47 @@ def test_drawing_twice_is_stable_and_leaves_no_figures(new_map, pixels):
     first = pixels(fig)
     assert numpy.array_equal(first, pixels(fig))
     assert matplotlib.pyplot.get_fignums() == [fig.number]
+
+
+# The bar is drawn as an image, so it has to be made at the resolution that is being saved, or it is blurry
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/16
+def test_saves_at_the_resolution_of_the_file(new_map):
+    fig, ax = new_map()
+    ax.add_artist(ScaleBar(bar=BAR))
+    images = []
+    for figure_dpi in (100, 300):
+        fig.set_dpi(figure_dpi)
+        file = io.BytesIO()
+        fig.savefig(file, dpi=300)
+        file.seek(0)
+        images.append(matplotlib.pyplot.imread(file))
+    assert numpy.array_equal(images[0], images[1])
+
+
+@pytest.mark.parametrize("file_format", ["pdf", "svg"])
+def test_saves_to_other_formats(new_map, file_format):
+    sizes = []
+    for add in (False, True):
+        fig, ax = new_map()
+        if add:
+            scale_bar(ax, bar=BAR)
+        file = io.BytesIO()
+        fig.savefig(file, format=file_format, bbox_inches="tight")
+        sizes.append(len(file.getvalue()))
+    assert sizes[1] > sizes[0]
+
+
+@pytest.mark.parametrize(
+    "function, contents", [(scale_bar, matplotlib.offsetbox.OffsetImage), (dual_bars, matplotlib.offsetbox.VPacker)]
+)
+def test_returning_instead_of_drawing(new_map, function, contents):
+    _, ax = new_map()
+    before = len(ax.get_children())
+    assert isinstance(function(ax, draw=False, bar=BAR), matplotlib.offsetbox.AnchoredOffsetbox)
+    assert isinstance(function(ax, draw=False, return_aob=False, bar=BAR), contents)
+    with pytest.warns(UserWarning, match="draw is set to True"):
+        function(ax, draw=True, return_aob=False, bar=BAR)
+    assert len(ax.get_children()) == before
 
 
 @pytest.mark.parametrize("kwargs", [{}, {"labels": None}, {"labels": True}])
@@ -220,6 +272,26 @@ def test_degrees_warn_and_convert(new_map):
     assert length == pytest.approx(4.8 * 100 / 556, rel=0.01)
 
 
+# At 60 degrees north, going across is only half as far as going up
+def test_degrees_depend_on_the_direction(new_map):
+    _, ax = new_map(xlim=(20, 30), ylim=(57.5, 62.5))
+    options = {"projection": 4326, "unit": "km", "max": 100, "major_div": 2}
+    with pytest.warns(UserWarning, match="uses degrees"):
+        across, up = (config_bar(ax, **options, rotation=r)[1] for r in (0, 90))
+    assert across == pytest.approx(4.8 * 100 / 556, rel=0.01)
+    assert up == pytest.approx(2.4 * 100 / 556, rel=0.01)
+
+
+# Without a unit, maps that are more than 5km (or 5 miles) across use the larger one
+@pytest.mark.parametrize(
+    "projection, width, expected",
+    [(3857, 4_900, "m"), (3857, 5_100, "km"), (2240, 5_280 * 4.9, "ft"), (2240, 5_280 * 5.1, "mi")],
+)
+def test_default_units(new_map, projection, width, expected):
+    _, ax = new_map(xlim=(0, width), ylim=(0, width / 2))
+    assert config_bar(ax, projection=projection)[2] == expected
+
+
 @pytest.mark.parametrize(
     "minor_type, style, expected",
     [
@@ -237,10 +309,30 @@ def test_segment_labels(minor_type, style, expected):
     assert [s["label"] for s in segments] == expected
 
 
+# Up to v4.1.4 some of these labels were missing, because of how decimals are rounded
+@pytest.mark.parametrize("bar_max", [1, 7, 10, 100, 150, 200, 1000])
+@pytest.mark.parametrize("minor_type", ["none", "first", "all"])
+def test_major_labels_are_never_lost(bar_max, minor_type):
+    for major_div in range(1, 11):
+        # As exact fractions, so that the expected labels don't have the same rounding errors
+        values = [fractions.Fraction(bar_max * d, major_div) for d in range(major_div + 1)]
+        expected = [str(v) if v.denominator == 1 else f"{float(v):.2f}" for v in values]
+        for minor_div in range(2, 6):
+            segments = _config_seg(bar_max, 1, major_div, minor_div, minor_type, "major", None, ".2f", True)
+            labels = [s["label"] for s in segments if s["label"] is not None]
+            assert labels == expected, f"with {major_div} major and {minor_div} minor divisions"
+
+
 def test_segment_custom_labels():
     with pytest.warns(UserWarning, match="Fewer labels"):
         segments = _config_seg(100, 1, 2, 1, "none", "major", ["start", 50], ".1f", True)
     assert [s["label"] for s in segments] == ["start", "50", None]
+
+
+def test_too_many_custom_labels():
+    with pytest.warns(UserWarning, match="More labels"):
+        segments = _config_seg(100, 1, 2, 1, "none", "major", ["a", None, "c", "d"], ".1f", True)
+    assert [s["label"] for s in segments] == ["a", None, "c"]
 
 
 def test_segment_widths_are_in_points():

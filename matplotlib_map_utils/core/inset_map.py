@@ -680,18 +680,19 @@ def inset_map(
     # Calculating the start coordinate (which is always the bottom-left corner) of the inset map
     # based on the desired location, padding (inches) from the side, and the height and width of the inset map
     if coords is None:
+        # Padding isn't needed in a direction that the inset is centered in, as it isn't next to an edge
         # First, the x coordinate
         if location in ["upper left", "center left", "lower left"]:
             x = pad_x
         elif location in ["upper center", "center", "lower center"]:
-            x = (1 - (inset_width + pad_x)) / 2
+            x = (1 - inset_width) / 2
         elif location in ["upper right", "center right", "lower right"]:
             x = 1 - (inset_width + pad_x)
         # Then the y coordinate
         if location in ["upper left", "upper center", "upper right"]:
             y = 1 - (inset_height + pad_y)
         elif location in ["center left", "center", "center right"]:
-            y = (1 - (inset_height + pad_y)) / 2
+            y = (1 - inset_height) / 2
         elif location in ["lower left", "lower center", "lower right"]:
             y = pad_y
     # If coordinates are passed, calculate references with respect to that

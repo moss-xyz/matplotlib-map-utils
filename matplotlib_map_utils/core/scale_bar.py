@@ -72,20 +72,24 @@ class ScaleBar(matplotlib.artist.Artist):
         # Shared elements for both ticked and boxed bars
         # This validation is dependent on the type of bar we are constructing
         # So we modify the validation dictionary to remove the keys that are not relevant (throwing a warning if they exist in the input)
-        def _build(model, input_val, extra=None):
+        def _build(model, input_val):
             data = input_val.copy() if isinstance(input_val, dict) else {}
             data["size"] = self._size
-            if extra is not None:
-                data.update(extra)
             return model(**data).model_dump()
 
         self._bar = _build(sbt.ScaleBarBarModel, bar)
         self._text = _build(sbt.ScaleBarTextModel, text)
-        # Pass text dict into labels/units so text cascade is resolved at validation time
-        _text_dict = self._text if isinstance(self._text, dict) else None
-        self._units = _build(sbt.ScaleBarUnitsModel, units, extra={"text": _text_dict} if _text_dict else None)
-        self._labels = _build(sbt.ScaleBarLabelsModel, labels, extra={"text": _text_dict} if _text_dict else None)
+        # These rely on text, so it has to be set first
+        self.units = units
+        self.labels = labels
         self._aob = _build(sbt.ScaleBarAobModel, aob)
+
+    # units and labels use the settings in text for anything they don't set themselves
+    def _build_with_text(self, model, val):
+        data = val.copy() if isinstance(val, dict) else {}
+        data["size"] = self._size
+        data["text"] = self._text
+        return model(**data).model_dump()
 
     ## INTERNAL PROPERTIES ##
     # This allows for easy-updating of properties
@@ -165,11 +169,10 @@ class ScaleBar(matplotlib.artist.Artist):
     @units.setter
     def units(self, val: dict):
         (val,) = _replace_false(units=val)
-        data = val.copy() if isinstance(val, dict) else {}
-        data["size"] = self._size
-        if isinstance(self._text, dict):
-            data["text"] = self._text
-        self._units = sbt.ScaleBarUnitsModel(**data).model_dump()
+        self._units = self._build_with_text(sbt.ScaleBarUnitsModel, val)
+        # Kept so that they can be updated if text changes: once validated, there is no telling
+        # which settings were chosen for units, and which came from text
+        self._units_input = val.copy() if isinstance(val, dict) else None
 
     # labels
     @property
@@ -179,11 +182,10 @@ class ScaleBar(matplotlib.artist.Artist):
     @labels.setter
     def labels(self, val: dict):
         (val,) = _replace_false(labels=val)
-        data = val.copy() if isinstance(val, dict) else {}
-        data["size"] = self._size
-        if isinstance(self._text, dict):
-            data["text"] = self._text
-        self._labels = sbt.ScaleBarLabelsModel(**data).model_dump()
+        self._labels = self._build_with_text(sbt.ScaleBarLabelsModel, val)
+        # Kept so that they can be updated if text changes: once validated, there is no telling
+        # which settings were chosen for labels, and which came from text
+        self._labels_input = val.copy() if isinstance(val, dict) else None
 
     # text
     @property
@@ -196,6 +198,8 @@ class ScaleBar(matplotlib.artist.Artist):
         data = val.copy() if isinstance(val, dict) else {}
         data["size"] = self._size
         self._text = sbt.ScaleBarTextModel(**data).model_dump()
+        self._units = self._build_with_text(sbt.ScaleBarUnitsModel, self._units_input)
+        self._labels = self._build_with_text(sbt.ScaleBarLabelsModel, self._labels_input)
 
     # aob
     @property
@@ -1090,7 +1094,8 @@ def _config_seg(bar_max, major_width, major_div, minor_div, minor_type, label_st
     else:
         if minor_div > 1:
             # If minor_type is first, we only need to append minor boxes for the first set of major divisions
-            if minor_type == "first":
+            # (with only one major division that is all of them, which is handled below)
+            if minor_type == "first" and major_div > 1:
                 # Minor
                 segments += [
                     {
@@ -1121,33 +1126,26 @@ def _config_seg(bar_max, major_width, major_div, minor_div, minor_type, label_st
                         "label": None,
                     }
                 ]
-                # All the major divs (if any) after this are normal
-                if major_div > 1:
-                    segments += [
-                        {
-                            "width": (major_width),
-                            "length": (major_width),
-                            "value": (d * (bar_max / major_div)),
-                            "type": "major",
-                        }
-                        for d in range(2, major_div + 1)
-                    ]
+                # All the major divs after this are normal
+                segments += [
+                    {
+                        "width": (major_width),
+                        "length": (major_width),
+                        "value": (d * (bar_max / major_div)),
+                        "type": "major",
+                    }
+                    for d in range(2, major_div + 1)
+                ]
             # If minor_type is all, we append minor boxes for every major division, and no major boxes at all
             else:
-                # Here, we have to do another correction for the minor divs that fall on what would be a major division
+                # The minor divs that fall on what would be a major division are counted as one
+                # This has to be based on the count, not the value, as rounding errors mean the values don't always match
                 segments += [
                     {
                         "width": (major_width / minor_div),
                         "length": (major_width / minor_div),
-                        "value": (d * (bar_max / (major_div * minor_div))),
-                        "type": "major",
-                    }
-                    if ((d * (bar_max / (major_div * minor_div))) % (bar_max / major_div) == 0)
-                    else {
-                        "width": (major_width / minor_div),
-                        "length": (major_width / minor_div),
-                        "value": (d * (bar_max / (major_div * minor_div))),
-                        "type": "minor",
+                        "value": (d * bar_max / (major_div * minor_div)),
+                        "type": "major" if d % minor_div == 0 else "minor",
                     }
                     for d in range(0, (minor_div * major_div) + 1)
                 ]

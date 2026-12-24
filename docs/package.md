@@ -70,9 +70,17 @@ Three more projects assisted with the creation of this package:
 
 		- **Inset Map**: the lines drawn by `indicate_detail()` and `DetailIndicator` no longer cut through the inset map or its extent ([#31](https://github.com/moss-xyz/matplotlib-map-utils/issues/31), thanks to [@SyedAman10](https://github.com/SyedAman10)!). *The lines may connect different corners than before on your existing maps, and are not drawn at all if one box is inside of the other.*
 
+		- **Inset Map**: insets in a `center` location (such as `upper center`, or `center right`) are now properly centered. *They were off by half of `pad` before, so they will move slightly on your existing maps, including the inset for DC in `inset_usa()`.*
+
+		- **Scale Bar**: changing `text` on an existing `ScaleBar` now updates its `labels` and `units`, as shown in the documentation, instead of doing nothing.
+
+		- **Scale Bar**: labels are no longer missing from bars with certain numbers of divisions, such as `major_div=3` with `minor_div=3`. *If your bar was affected, it will now have more labels.* The units are also no longer missing when using `minor_type="first"` and `loc="text"` with a single major division.
+
 		- **North Arrow**: `zorder` has been removed from the `base`, `fancy`, and `label` settings, as it never had any effect on them ([#46](https://github.com/moss-xyz/matplotlib-map-utils/issues/46)). **If your code sets it, it will now raise an error, and `zorder` should be deleted from those settings**; your maps will look the same without it. The `zorder` of the arrow as a whole (`north_arrow(ax, zorder=...)`) still works as before.
 
 		- **Utils**: passing `to_return=None` to the filters in `USA` no longer crashes.
+
+		- **Utils**: `USA.filter()` no longer crashes when there is another filter after one that didn't match anything, and `valid=False` now returns the invalid entries (such as the old FIPS code for Guam) instead of nothing. *This also means that `valid=None` now includes them, as well as the valid ones.*
 
 #### Future Roadmap
 

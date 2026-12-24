@@ -72,6 +72,12 @@ def inches(fig, ax, iax):
         ("lower right", 3.7, 0.1),
         ("upper left", 0.1, 3.7),
         ("upper right", 3.7, 3.7),
+        # pad is the space to the edge of the map, so it isn't used in a direction that the inset is centered in
+        ("center left", 0.1, 1.9),
+        ("center right", 3.7, 1.9),
+        ("lower center", 1.9, 0.1),
+        ("upper center", 1.9, 3.7),
+        ("center", 1.9, 1.9),
     ],
 )
 def test_location_size_and_pad(new_map, location, left, bottom):
@@ -80,10 +86,22 @@ def test_location_size_and_pad(new_map, location, left, bottom):
     assert inches(fig, ax, iax) == pytest.approx([left, bottom, 1, 1])
 
 
-def test_coords_place_the_inset_by_its_location(new_map):
+# The middle of the map is 2.4 inches from each side
+@pytest.mark.parametrize("vertical, bottom", [("lower", 2.4), ("center", 1.9), ("upper", 1.4)])
+@pytest.mark.parametrize("horizontal, left", [("left", 2.4), ("center", 1.9), ("right", 1.4)])
+def test_coords_place_the_inset_by_its_location(new_map, vertical, bottom, horizontal, left):
+    location = "center" if vertical == horizontal else f"{vertical} {horizontal}"
     fig, ax = new_map(**SQUARE)
-    iax = inset_map(ax, location="upper right", imsize=1, coords=(0.5, 0.5))
-    assert inches(fig, ax, iax) == pytest.approx([1.4, 1.4, 1, 1])
+    iax = inset_map(ax, location=location, imsize=1, coords=(0.5, 0.5))
+    assert inches(fig, ax, iax) == pytest.approx([left, bottom, 1, 1])
+
+
+def test_coords_can_use_the_units_of_the_map(new_map):
+    fig, ax = new_map(**SQUARE)
+    in_data = inset_map(ax, location="lower left", imsize=1, coords=(250_000, 500_000), transform=ax.transData)
+    in_axis = inset_map(ax, location="lower left", imsize=1, coords=(0.25, 0.5), transform=ax.transAxes)
+    assert inches(fig, ax, in_data) == pytest.approx([1.2, 2.4, 1, 1])
+    assert inches(fig, ax, in_axis) == pytest.approx([1.2, 2.4, 1, 1])
 
 
 def test_class_matches_function(new_map):
@@ -127,6 +145,16 @@ def test_extent_pad(new_map):
     _, ax, iax = map_with_inset(new_map, center=(0.8, 0.2), zoom=(0.4, 0.6))
     shape = indicate_extent(ax, iax, 3857, 3857, pad=0.1, plot=False, to_return="shape")
     assert shape.bounds == pytest.approx((340_000, 540_000, 460_000, 660_000))
+
+
+# pad is a fraction of the shorter side, and is the same on every side
+@pytest.mark.parametrize("width, height", [(200_000, 100_000), (100_000, 200_000)])
+def test_extent_pad_when_not_square(new_map, width, height):
+    _, ax, iax = map_with_inset(new_map, center=(0.8, 0.2), zoom=(0.4, 0.6))
+    iax.set(xlim=(300_000, 300_000 + width), ylim=(400_000, 400_000 + height))
+    shape = indicate_extent(ax, iax, 3857, 3857, pad=0.1, straighten=False, plot=False, to_return="shape")
+    expected = shapely.box(290_000, 390_000, 310_000 + width, 410_000 + height)
+    assert shape.symmetric_difference(expected).area == pytest.approx(0, abs=1)
 
 
 def test_extent_converts_between_crs(new_map):
@@ -254,3 +282,11 @@ def test_connectors_match_the_box(new_map, options, color, width):
     _, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
     indicate_detail(ax, iax, 3857, 3857, **options)
     assert [(line.get_color(), line.get_linewidth()) for line in ax.lines] == [(color, width)] * 2
+
+
+# The inset covers the ends of the lines, which cover the box around the extent
+def test_detail_drawing_order(new_map):
+    _, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
+    indicate_detail(ax, iax, 3857, 3857, zorder=10)
+    box = ax.patches[0]
+    assert (box.get_zorder(), *[line.get_zorder() for line in ax.lines], iax.get_zorder()) == (10, 11, 11, 12)

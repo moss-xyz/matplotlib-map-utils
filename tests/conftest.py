@@ -45,7 +45,6 @@ def clean_state(monkeypatch):
                 "backend": "Agg",
                 "font.family": "DejaVu Sans",  # ships with matplotlib, so it is the same on every machine
                 "text.hinting": "none",
-                "text.hinting_factor": 8,
             }
         )
         yield

@@ -1,3 +1,4 @@
+import io
 import math
 
 import matplotlib.patches
@@ -26,6 +27,8 @@ AWAY = {"xlim": (0, 400_000), "ylim": (200_000, 600_000), "figsize": (3, 3)}
         ("no_shadow", {"shadow": False}),
         ("no_label", {"label": False}),
         ("label_left", {"label": {"position": "left", "text": "North", "fontsize": 12}}),
+        ("label_right", {"label": {"position": "right", "text": "North", "fontsize": 12}}),
+        ("label_top", {"label": {"position": "top", "text": "North", "fontsize": 12}}),
         (
             "colors",
             {"base": {"facecolor": "yellow", "edgecolor": "red", "linewidth": 3}, "fancy": {"facecolor": "blue"}},
@@ -193,3 +196,17 @@ def test_drawing_twice_is_stable(new_map, pixels):
     fig, ax = new_map(**AWAY)
     north_arrow(ax, rotation={"crs": 3520, "reference": "center"})
     assert numpy.array_equal(pixels(fig), pixels(fig))
+
+
+# The arrow is made of shapes, so it is still sharp in these formats. This only checks that it is saved at all.
+@pytest.mark.parametrize("file_format", ["pdf", "svg"])
+def test_saves_to_other_formats(new_map, file_format):
+    sizes = []
+    for add in (False, True):
+        fig, ax = new_map()
+        if add:
+            north_arrow(ax)
+        file = io.BytesIO()
+        fig.savefig(file, format=file_format, bbox_inches="tight")
+        sizes.append(len(file.getvalue()))
+    assert sizes[1] > sizes[0]
