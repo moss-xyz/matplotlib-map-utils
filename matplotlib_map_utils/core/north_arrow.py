@@ -7,14 +7,9 @@
 
 # Default packages
 import copy
-import math
-import warnings
 
 # The types we use in this script
 from typing import Literal
-
-# Geo packages
-import cartopy
 
 # Graphical packages
 import matplotlib.artist
@@ -22,13 +17,10 @@ import matplotlib.offsetbox
 import matplotlib.patches
 import matplotlib.patheffects
 
-# Math packages
-import numpy
-import pyproj
-
 # The information contained in our helper scripts (validation and defaults)
 from .. import config
 from ..defaults import north_arrow as nad
+from ..layout.north_arrow import _find_north
 from ..validation import north_arrow as nat
 from ..validation.shared import _del_keys, _replace_false
 from .shared import _create_box
@@ -400,7 +392,7 @@ def _create_arrow(ax, location, scale, base, fancy, label, shadow, pack, aob, ro
     ## ROTATING THE ARROW ##
     # If no rotation amount is passed, (attempt to) calculate it
     if rotation["degrees"] is None:
-        rotate_deg = _rotate_arrow(ax, rotation)
+        rotate_deg = _find_north(rotation["crs"], _find_reference(ax, rotation["reference"], rotation["coords"]))
     else:
         rotate_deg = rotation["degrees"]
     # Then, apply the rotation to the aob box
@@ -413,58 +405,15 @@ def _create_arrow(ax, location, scale, base, fancy, label, shadow, pack, aob, ro
 # These are quick functions we use to help in other parts of this process
 
 
-# This function calculates the desired rotation of the arrow
-# It uses 3 pieces of information: the CRS, the reference frame, and the coordinates of the reference point
-# This code is 100% inspired by EOMaps, who also answered my questions about the inner workings of their equiavlent functions
-def _rotate_arrow(ax, rotate_dict) -> float | int:
-    crs = rotate_dict["crs"]
-    ref = rotate_dict["reference"]
-    crd = rotate_dict["coords"]  # should be (x,y) for axis ref, (lat,lng) for data ref
-
-    ## CONVERTING FROM AXIS TO DATA COORDAINTES ##
-    # If reference is set to axis, need to convert the axis coordinates (ranging from 0 to 1) to data coordinates (in native crs)
-    if ref == "axis":
-        # the transLimits transformation is for converting between data and axes units
-        # so this code gets us the data (geographic) units of the chosen axis coordinates
-        reference_point = ax.transLimits.inverted().transform((crd[0], crd[1]))
-    # If reference is set to center, then do the same thing, but use the midpoint of the axis by default
-    elif ref == "center":
-        reference_point = ax.transLimits.inverted().transform((0.5, 0.5))
-    # Finally if the reference is set to data, we assume the provided coordinates are already in data units, no transformation needed!
-    elif ref == "data":
-        reference_point = crd
-
-    ## CONVERTING TO GEODETIC COORDINATES ##
-    # Initializing a CRS, so we can transform between coordinate systems appropriately
-    if type(crs) == pyproj.CRS:
-        og_proj = cartopy.crs.CRS(crs)
-    else:
-        try:
-            og_proj = cartopy.crs.CRS(pyproj.CRS(crs))
-        except Exception as err:
-            raise Exception("Invalid CRS Supplied") from err
-    # Converting to the geodetic version of the CRS supplied
-    gd_proj = og_proj.as_geodetic()
-    # Converting reference point to the geodetic system
-    reference_point_gd = gd_proj.transform_point(reference_point[0], reference_point[1], og_proj)
-    # Converting the coordinates BACK to the original system
-    reference_point = og_proj.transform_point(reference_point_gd[0], reference_point_gd[1], gd_proj)
-    # And adding an offset to find "north", relative to that
-    north_point = og_proj.transform_point(reference_point_gd[0], reference_point_gd[1] + 0.01, gd_proj)
-
-    ## CALCULATING THE ANGLE ##
-    # numpy.arctan2 wants coordinates in (y,x) because it flips them when doing the calculation
-    # i.e. the angle found is between the line segment ((0,0), (1,0)) and ((0,0), (b,a)) when calling numpy.arctan2(a,b)
-    try:
-        rad = -1 * numpy.arctan2(north_point[0] - reference_point[0], north_point[1] - reference_point[1])
-    except Exception:
-        warnings.warn("Unable to calculate rotation of arrow, setting to 0 degrees")
-        rad = 0
-    # Converting radians to degrees
-    deg = math.degrees(rad)
-
-    # Returning the degree number
-    return deg
+# The coordinates of the point where the arrow should point north, in the units of the map
+def _find_reference(ax, reference, coords):
+    # If reference is set to data, we assume the provided coordinates are already in data units, no transformation needed!
+    if reference == "data":
+        return coords
+    # Otherwise it is a fraction of the axis (ranging from 0 to 1), which is the middle if reference is set to center
+    # the transLimits transformation is for converting between data and axes units
+    # so this code gets us the data (geographic) units of the chosen axis coordinates
+    return ax.transLimits.inverted().transform((0.5, 0.5) if reference == "center" else (coords[0], coords[1]))
 
 
 # Unfortunately, matplotlib doesn't allow AnchoredOffsetBoxes or V/HPackers to have a rotation transformation (why? No idea)

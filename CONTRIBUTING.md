@@ -44,17 +44,18 @@ Everything is in `matplotlib_map_utils/`:
 | Folder | Contains |
 | :--- | :--- |
 | `core/` | The classes and functions people use, and the code that draws them |
+| `layout/` | The calculations for where everything goes, as plain numbers. Nothing here uses `matplotlib`, so it can be tested without making a map |
 | `validation/` | What each setting accepts: a Pydantic model that checks it, and `typed_dicts.py`, which is generated from the models and powers autocomplete in editors |
 | `defaults/` | The default settings for each size, from `xs` to `xl` |
 | `utils/` | Tools that don't draw anything, such as `USA` |
 
-The first three have one file for each element: `north_arrow.py`, `scale_bar.py`, and `inset_map.py`. Each element can be made with a class (`ScaleBar`) or a function (`scale_bar()`), which should accept the same arguments, in the same order.
+The first four have one file for each element: `north_arrow.py`, `scale_bar.py`, and `inset_map.py`. Each element can be made with a class (`ScaleBar`) or a function (`scale_bar()`), which should accept the same arguments, in the same order.
 
 **To add a setting**, you will need to change:
 
 1. `defaults/`, to give it a default value
 2. `validation/`, in the model
-3. `core/`, to use it
+3. `core/`, to use it (or `layout/`, if it changes the size or position of something)
 4. The table for that component in `docs/`
 5. `OPTIONS` in `tests/test_options.py`, which fails until the setting is added
 

@@ -8,13 +8,8 @@ import pyproj
 import pytest
 
 from matplotlib_map_utils import ScaleBar, dual_bars, scale_bar, set_size
-from matplotlib_map_utils.core.scale_bar import (
-    _config_bar,
-    _config_seg,
-    _convert_font_size,
-    _expand_list,
-    _format_numeric,
-)
+from matplotlib_map_utils.core.scale_bar import _convert_font_size, _measure_axis
+from matplotlib_map_utils.layout.scale_bar import _config_bar, _config_seg, _expand_list, _format_numeric
 from matplotlib_map_utils.validation.scale_bar import ScaleBarBarModel
 
 BAR = {"projection": 3857}
@@ -234,7 +229,7 @@ def test_invalid_projection():
 
 # The axis is 4.8 inches wide (96% of 5) and 500km across, and 2.4 inches tall and 250km across
 def config_bar(ax, **bar):
-    return _config_bar(ax, ScaleBarBarModel(**(BAR | bar)).model_dump())
+    return _config_bar(_measure_axis(ax), ScaleBarBarModel(**(BAR | bar)).model_dump())
 
 
 def test_max_sets_the_length(new_map):

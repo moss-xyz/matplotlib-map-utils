@@ -13,6 +13,7 @@ If you already have the `dev` group installed, `pytest` is all you need (though 
 | `test_scale_bar.py` | Appearance, measuring (length, units, projections), segment labels, `dual_bars()` |
 | `test_north_arrow.py` | Appearance, and that the arrow points to true north (checked against `pyproj`) |
 | `test_inset_map.py` | Placement and size, extent and detail indicators, `inset_usa()` |
+| `test_layout.py` | The calculations for where everything goes, as numbers, without drawing anything |
 | `test_arguments.py` | That arguments are in the same order everywhere, and invalid sizes raise an error |
 | `test_options.py` | That every option in every component changes the drawing when it is changed on its own |
 | `test_properties.py` | That changing a setting on an existing object does the same as setting it from the start, and that copies work |
