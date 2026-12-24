@@ -84,6 +84,8 @@ Three more projects assisted with the creation of this package:
 
 		- **North Arrow**: `north_arrow(ax, draw=False)` now returns an arrow of the right size, instead of an invisible one, when `scale` isn't set.
 
+		- **Scale Bar** and **North Arrow**: the settings suggested by editors are now generated from the ones that are checked, so they can't become out of date ([#29](https://github.com/moss-xyz/matplotlib-map-utils/issues/29)). Type checkers also now accept `None` wherever the package does.
+
 		- **North Arrow**: `zorder` has been removed from the `base`, `fancy`, and `label` settings, as it never had any effect on them ([#46](https://github.com/moss-xyz/matplotlib-map-utils/issues/46)). **If your code sets it, it will now raise an error, and `zorder` should be deleted from those settings**; your maps will look the same without it. The `zorder` of the arrow as a whole (`north_arrow(ax, zorder=...)`) still works as before.
 
 		- **Utils**: passing `to_return=None` to the filters in `USA` no longer crashes.

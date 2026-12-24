@@ -14,7 +14,7 @@ from pydantic import BeforeValidator
 ### SHARED LITERAL ALIASES ###
 # These name the enumerated value-sets used across the validation models.
 # They are referenced by BOTH the pydantic models (for runtime validation) and
-# the TypedDicts (for editor intellisense), so the allowed values can never drift
+# the TypedDicts in typed_dicts.py (for editor intellisense), so the allowed values can never drift
 # between the two representations.
 
 # Shared across components
