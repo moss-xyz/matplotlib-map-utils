@@ -15,6 +15,7 @@ from typing import Any, Literal
 import matplotlib
 import matplotlib.artist
 import matplotlib.colors
+import matplotlib.lines
 import matplotlib.patches
 
 # Math packages
@@ -750,24 +751,21 @@ def indicate_extent(
     fig = pax.get_figure()
     fig.draw_without_rendering()
 
-    # Finding where the bounds axis is on the plotting axis
-    # The limits of the bounds axis will be in its own crs
-    extent_shape = _find_extent(bax.get_xlim(), bax.get_ylim(), bcrs, pcrs, pad=pad, straighten=straighten)
-
-    # Creating the patch, even if it isn't plotted, as it can also be returned
-    # Note that the alpha ONLY applies to the facecolor!
-    extent_patch = matplotlib.patches.Polygon(
-        list(extent_shape.exterior.coords),
-        transform=pax.transData,
-        facecolor=matplotlib.colors.to_rgba(facecolor, alpha=alpha),
-        edgecolor=linecolor,
+    extent_shape, extent_patch = _add_extent(
+        pax,
+        bax,
+        pcrs,
+        bcrs,
+        straighten=straighten,
+        pad=pad,
+        plot=plot,
+        facecolor=facecolor,
+        linecolor=linecolor,
+        alpha=alpha,
         linewidth=linewidth,
         zorder=zorder,
         **kwargs,
     )
-    # Plotting, if desired
-    if plot == True:
-        pax.add_artist(extent_patch)
 
     # Deciding what we need to return
     if to_return is None:
@@ -844,13 +842,11 @@ def indicate_detail(
     to_return = TypeAdapter(imt.InsetMapDetailModel.model_fields["to_return"].annotation).validate_python(to_return)
 
     # Drawing the extent indicator on the main map
-    # Setting to_return="ax" gets us the corners of the patch in pax.transAxes coordinates
-    # We only need the first 4 points - the fifth is a repeated point to enforce "closure"
-    corners_extent = indicate_extent(
-        pax=pax,
-        bax=iax,
-        pcrs=pcrs,
-        bcrs=icrs,
+    extent_shape, _ = _add_extent(
+        pax,
+        iax,
+        pcrs,
+        icrs,
         straighten=straighten,
         pad=pad,
         plot=plot,
@@ -858,29 +854,18 @@ def indicate_detail(
         linecolor=linecolor,
         alpha=alpha,
         linewidth=linewidth * 1.25,
-        to_return="ax",
         zorder=zorder,
         **kwargs,
-    )[:4]
-
-    # Getting the inset axis points and transforming them to the parent axis CRS
-    corners_inset = _inset_corners_to_parent(pax, iax)
+    )
 
     # Deciding which corners to connect to each other
-    connections = _connect_corners(corners_extent, corners_inset)
+    connections = _find_connections(pax, iax, extent_shape)
 
     ## PLOTTING ##
     if plot == True:
-        # A manual plot call, to connect the corners to each other
-        for c in connections:
-            # This is listed as [extent_x, inset_x], [extent_y, inset_y]
-            pax.plot(
-                [c[0][0], c[1][0]],
-                [c[0][1], c[1][1]],
-                color=linecolor,
-                linewidth=linewidth,
-                transform=pax.transAxes,
-                zorder=zorder + 1,
+        for i in range(len(connections)):
+            pax.add_line(
+                _ConnectorLine(pax, iax, extent_shape, i, color=linecolor, linewidth=linewidth, zorder=zorder + 1)
             )
 
         # Also updating the linewidth and color of the inset map itself, to match
@@ -899,6 +884,72 @@ def indicate_detail(
 
 
 ### HELPING FUNCTIONS ###
+
+
+# This adds the extent of one axis to another, for both indicate_extent() and indicate_detail()
+# The settings have to be checked already, and the layout of the figure has to be up to date
+# Returns the extent as a shape, and as the patch that is drawn
+def _add_extent(pax, bax, pcrs, bcrs, straighten, pad, plot, facecolor, linecolor, alpha, linewidth, zorder, **kwargs):
+    # Finding where the bounds axis is on the plotting axis
+    # The limits of the bounds axis will be in its own crs
+    extent_shape = _find_extent(bax.get_xlim(), bax.get_ylim(), bcrs, pcrs, pad=pad, straighten=straighten)
+
+    # Creating the patch, even if it isn't plotted, as it can also be returned
+    # Note that the alpha ONLY applies to the facecolor!
+    extent_patch = matplotlib.patches.Polygon(
+        list(extent_shape.exterior.coords),
+        transform=pax.transData,
+        facecolor=matplotlib.colors.to_rgba(facecolor, alpha=alpha),
+        edgecolor=linecolor,
+        linewidth=linewidth,
+        zorder=zorder,
+        **kwargs,
+    )
+    # Plotting, if desired
+    if plot == True:
+        pax.add_artist(extent_patch)
+    return extent_shape, extent_patch
+
+
+# This finds the corners to connect, based on where the inset axis and the extent are at the moment
+# Everything is in pax.transAxes coordinates (0-1, as a fraction of the parent axis)
+def _find_connections(pax, iax, extent_shape):
+    to_parent = pax.transAxes.inverted()
+    # We only need the first 4 points - the fifth is a repeated point to enforce "closure"
+    corners_extent = to_parent.transform(pax.transData.transform(list(extent_shape.exterior.coords)[::-1][:4]))
+    corners_inset = to_parent.transform(iax.transAxes.transform([(0, 0), (0, 1), (1, 1), (1, 0)]))
+    return _connect_corners(corners_extent, corners_inset)
+
+
+# One of the lines that connects an inset to its extent, which finds its position again each time it is drawn
+# so that it is still correct if the figure is resized, or its layout is changed
+# matplotlib's ConnectionPatch isn't used, as to reach outside of the parent axis it has to be drawn on top of everything
+# in it, whatever its zorder is, see https://github.com/moss-xyz/matplotlib-map-utils/issues/32
+class _ConnectorLine(matplotlib.lines.Line2D):
+    def __init__(self, pax, iax, extent_shape, index, **kwargs):
+        # The inset can be outside of the parent axis, so the line can't be clipped to it
+        super().__init__([], [], transform=pax.transAxes, clip_on=False, **kwargs)
+        self._pax = pax
+        self._iax = iax
+        self._extent_shape = extent_shape
+        # Which of the connections this line is for, as there are two
+        self._index = index
+        # Otherwise, tight_layout() would shrink the parent axis to make room for the line
+        self.set_in_layout(False)
+        self._update_position()
+
+    def _update_position(self):
+        connections = _find_connections(self._pax, self._iax, self._extent_shape)
+        # If the two now overlap, there may not be anything to connect
+        points = numpy.array(connections[self._index]) if self._index < len(connections) else numpy.empty((0, 2))
+        # Setting the data tells matplotlib that the figure needs to be drawn again
+        # so in an interactive window, always doing so would mean that it never stops drawing
+        if not numpy.array_equal(points, self.get_xydata()):
+            self.set_data(points[:, 0], points[:, 1])
+
+    def draw(self, renderer):
+        self._update_position()
+        super().draw(renderer)
 
 
 # This is a top-level helping function
@@ -945,24 +996,3 @@ def inset_usa(
 
     # Finally, returning everything
     return to_return
-
-
-# This retrieves the position of the inset axes (iax)
-# in the coordinates of its parent axis
-def _inset_corners_to_parent(pax, iax):
-    # Make sure the figure layout is calculated
-    fig = pax.get_figure()
-    fig.draw_without_rendering()
-
-    # Get positions as Bbox objects in figure coordinates (0-1)
-    iax_pos = iax.get_position()
-
-    # Extract corners in figure coordinates
-    figure_corners = numpy.array(
-        [(iax_pos.x0, iax_pos.y0), (iax_pos.x0, iax_pos.y1), (iax_pos.x1, iax_pos.y1), (iax_pos.x1, iax_pos.y0)]
-    )
-
-    # Convert to parent axes coordinates (0-1, as a fraction of each axis)
-    parent_corners = pax.transAxes.inverted().transform(fig.transFigure.transform(figure_corners))
-
-    return parent_corners
