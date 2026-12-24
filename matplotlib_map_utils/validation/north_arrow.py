@@ -74,13 +74,23 @@ class NorthArrowPrimaryModel(BaseModel):
         return data
 
 
+# matplotlib always draws the parts of the arrow in the order they were added, so this setting never did anything
+# Without this it would still be ignored, instead of explaining what to do
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/46
+def _reject_zorder(data: dict):
+    if "zorder" in data:
+        raise ValueError(
+            "zorder can't be set for the separate parts of a north arrow (it never had any effect), and should be removed. "
+            "To move the whole arrow in front of or behind other artists, use the zorder argument of the arrow itself"
+        )
+
+
 class NorthArrowBaseModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
     coords: Numpy2DArray
     facecolor: MatplotlibColor
     edgecolor: MatplotlibColor
     linewidth: Annotated[Union[float, int], Field(ge=0)]
-    zorder: int
 
     @model_validator(mode="before")
     @classmethod
@@ -89,6 +99,7 @@ class NorthArrowBaseModel(BaseModel):
             data = {}
         if not isinstance(data, dict):
             return data
+        _reject_zorder(data)
         size = data.pop("size", config.DEFAULT_SIZE)
         defaults = nad._DEFAULTS_NA[_get_size_key(size)][1]
         return defaults | data
@@ -98,7 +109,6 @@ class NorthArrowFancyModel(BaseModel):
     model_config = ConfigDict(arbitrary_types_allowed=True)
     coords: Numpy2DArray
     facecolor: MatplotlibColor
-    zorder: int
 
     @model_validator(mode="before")
     @classmethod
@@ -107,6 +117,7 @@ class NorthArrowFancyModel(BaseModel):
             data = {}
         if not isinstance(data, dict):
             return data
+        _reject_zorder(data)
         size = data.pop("size", config.DEFAULT_SIZE)
         defaults = nad._DEFAULTS_NA[_get_size_key(size)][2]
         return defaults | data
@@ -126,7 +137,6 @@ class NorthArrowLabelModel(BaseModel):
     stroke_width: Annotated[Union[float, int], Field(ge=0)]
     stroke_color: MatplotlibColor
     rotation: Annotated[Union[float, int], Field(ge=-360, le=360)]
-    zorder: int
 
     @model_validator(mode="before")
     @classmethod
@@ -135,6 +145,7 @@ class NorthArrowLabelModel(BaseModel):
             data = {}
         if not isinstance(data, dict):
             return data
+        _reject_zorder(data)
         size = data.pop("size", config.DEFAULT_SIZE)
         defaults = nad._DEFAULTS_NA[_get_size_key(size)][3]
         return defaults | data
@@ -254,13 +265,11 @@ class NorthArrowBaseDict(TypedDict, total=False):
     facecolor: Any
     edgecolor: Any
     linewidth: float | int
-    zorder: int
 
 
 class NorthArrowFancyDict(TypedDict, total=False):
     coords: Any
     facecolor: Any
-    zorder: int
 
 
 class NorthArrowLabelDict(TypedDict, total=False):
@@ -276,7 +285,6 @@ class NorthArrowLabelDict(TypedDict, total=False):
     stroke_width: float | int
     stroke_color: Any
     rotation: float | int
-    zorder: int
 
 
 class NorthArrowShadowDict(TypedDict, total=False):

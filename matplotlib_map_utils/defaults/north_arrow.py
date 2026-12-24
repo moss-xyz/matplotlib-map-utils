@@ -37,9 +37,9 @@ _COORDS_FANCY_XS = numpy.array([(0.50, 1.00), (0.50, 0.10), (0.90, 0.00), (0.50,
 # These contain every key with its "universal" default value.
 # Size-specific overrides are applied on top of these.
 
-_BASE_DEFAULT = {"coords": _COORDS_BASE, "facecolor": "white", "edgecolor": "black", "linewidth": 1, "zorder": 98}
+_BASE_DEFAULT = {"coords": _COORDS_BASE, "facecolor": "white", "edgecolor": "black", "linewidth": 1}
 
-_FANCY_DEFAULT = {"coords": _COORDS_FANCY, "facecolor": "black", "zorder": 99}
+_FANCY_DEFAULT = {"coords": _COORDS_FANCY, "facecolor": "black"}
 
 _LABEL_DEFAULT = {
     "text": "N",
@@ -54,7 +54,6 @@ _LABEL_DEFAULT = {
     "stroke_width": 1,
     "stroke_color": "white",
     "rotation": 0,
-    "zorder": 99,
 }
 
 _SHADOW_DEFAULT = {

@@ -184,7 +184,6 @@ OPTIONS = {
             "facecolor": "red",
             "edgecolor": "red",
             "linewidth": 5,
-            "zorder": known_bug(200),  # should be above the fancy arrow
         },
     ),
     (draw_north_arrow, "fancy"): (
@@ -192,7 +191,6 @@ OPTIONS = {
         {
             "coords": numpy.array([(0.2, 0), (0.8, 0), (0.5, 1), (0.2, 0)]),
             "facecolor": "red",
-            "zorder": known_bug(-1),  # should be below the base arrow
         },
     ),
     (draw_north_arrow, "label"): (
@@ -204,9 +202,6 @@ OPTIONS = {
             "ha": ("left", {"label": {"text": "True\nNorth"}}),  # only matters when there is more than one line
             "va": "top",
             "color": "red",
-            "zorder": known_bug(
-                (-1, {"label": {"stroke_width": 40, "stroke_color": "red"}})
-            ),  # should be below the base arrow, which the outline overlaps here
         },
     ),
     (draw_north_arrow, "shadow"): (

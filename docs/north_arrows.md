@@ -153,8 +153,7 @@ The customization options of the NorthArrow can be accessed using dot notation (
 	'fontweight': 'regular',
 	'stroke_width': 1,
 	'stroke_color': 'white',
-	'rotation': 0,
-	'zorder': 99}
+	'rotation': 0}
 	```
 
 === "Updating Values"
@@ -177,8 +176,7 @@ The customization options of the NorthArrow can be accessed using dot notation (
 	'fontweight': 'regular',
 	'stroke_width': 1,
 	'stroke_color': 'white',
-	'rotation': 0,
-	'zorder': 99}
+	'rotation': 0}
 	```
 
 This means you can update the properties of the created class while it is in use, in case you want small changes made in between iterations:
@@ -298,7 +296,6 @@ There are four "visible" components to the north arrow. Each of these is separat
 | `facecolor` | The color of the main base patch. | Any `matplotlib` color |
 | `edgecolor` | The color of the edge of the base patch. | Any `matplotlib` color |
 | `linewidth` | The width of the edge of the base patch. | Any positive number |
-| `zorder` | The drawing order of the base patch. Recommended to be a lower number than the fancy patch. Is relative to the other artists that comprise the north arrow (label, fancy), NOT to the overall plot. | Any positive number |
 
 ```python
 # Modifying specific elements
@@ -327,7 +324,6 @@ for ax,m in zip(axs.flatten(), modifications):
 | :--- | :--- | :--- |
 | `coords` | The coordinates used to draw the shape of the patch itself | See the same option on the `base` component for details (above) |
 | `facecolor` | The color of the patch. | Any `matplotlib` color |
-| `zorder` | The drawing order of the patch. Recommended to be a higher number than the `base` patch. Is relative to the other artists that comprise the north arrow (label, base), NOT to the overall plot. | Any positive number |
 
 ```python
 # Modifying specific elements
@@ -366,7 +362,6 @@ for ax,m in zip(axs.flatten(), modifications):
 | `stroke_width` | The width of the outline of the text | Any positive number |
 | `stroke_color` | The color of the outline of the text | Any `matplotlib` color |
 | `rotation` | The rotation of the text _centrally_. Note that this works differently than the `rotation` of the arrow itself (see the appropriate section under *Formatting Components*) | Any number |
-| `zorder` | The drawing order of the text patch, relative to the other artists that comprise the north arrow (base, fancy), NOT to the overall plot. | Any number |
 
 ```python
 # Modifying specific elements
