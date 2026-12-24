@@ -163,6 +163,16 @@ def test_returning_instead_of_drawing(new_map, function, contents):
     assert len(ax.get_children()) == before
 
 
+def test_the_new_bar_is_returned(new_map, pixels):
+    fig, ax = new_map()
+    empty = pixels(fig)
+    bar = scale_bar(ax, bar=BAR)
+    assert isinstance(bar, ScaleBar)
+    assert not numpy.array_equal(empty, pixels(fig))
+    bar.remove()
+    assert numpy.array_equal(empty, pixels(fig))
+
+
 @pytest.mark.parametrize("kwargs", [{}, {"labels": None}, {"labels": True}])
 def test_dual_bars_without_labels(new_map, pixels, kwargs):
     fig, ax = new_map()
