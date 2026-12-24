@@ -290,3 +290,101 @@ def test_detail_drawing_order(new_map):
     indicate_detail(ax, iax, 3857, 3857, zorder=10)
     box = ax.patches[0]
     assert (box.get_zorder(), *[line.get_zorder() for line in ax.lines], iax.get_zorder()) == (10, 11, 11, 12)
+
+
+# Where the lines should go from and to: the corners of the extent and the inset, in pixels
+def line_ends(ax, iax, extent):
+    box = extent.get_xy()
+    corners = {
+        "extent": ax.transData.transform(box[:4]),
+        "inset": iax.transAxes.transform([(0, 0), (0, 1), (1, 1), (1, 0)]),
+    }
+    ends = {"extent": [], "inset": []}
+    for line in ax.lines:
+        points = line.get_transform().transform(line.get_xydata())
+        for end, point in zip(ends, points):
+            distances = numpy.hypot(*(corners[end] - point).T)
+            assert distances.min() < 0.01, f"the line doesn't reach the {end}"
+            ends[end].append(int(distances.argmin()))
+    return ends
+
+
+# see https://github.com/moss-xyz/matplotlib-map-utils/issues/32
+def test_detail_lines_reach_an_inset_outside_the_map(new_map, pixels):
+    fig, ax = new_map(**SQUARE)
+    ax.set_position([0.05, 0.25, 0.5, 0.5])
+    iax = inset_map(ax, location="center left", coords=(1.4, 0.5), imsize=1, xticks=[], yticks=[])
+    iax.set(xlim=(400_000, 500_000), ylim=(400_000, 500_000))
+    indicate_detail(ax, iax, 3857, 3857, linecolor="red")
+    assert len(ax.lines) == 2
+    line_ends(ax, iax, ax.patches[0])
+    # The gap between the map and the inset is 20% of the figure, so look in the middle of it
+    image = pixels(fig).astype(int)
+    gap = image[:, int(image.shape[1] * 0.65)]
+    red = (gap[:, 0] > 200) & (gap[:, 1] < 150)
+    # Two separate lines, instead of one or none
+    assert numpy.count_nonzero(numpy.diff(red.astype(int)) == 1) == 2
+
+
+@pytest.mark.parametrize("change", ["resize", "tight_layout", "limits", "move"])
+def test_detail_lines_stay_connected(new_map, change):
+    fig, ax = new_map(figsize=(6, 3), xlim=(0, 1_000_000), ylim=(0, 600_000))
+    ax.set_position([0.05, 0.1, 0.5, 0.8])
+    ax.set_aspect("equal")
+    # Not using inset_map(), as this has a position (and aspect) that doesn't depend on the map
+    iax = fig.add_axes([0.65, 0.3, 0.3, 0.5], xticks=[], yticks=[], xlim=(2e5, 3e5), ylim=(1e5, 2e5), aspect="equal")
+    indicate_detail(ax, iax, 3857, 3857)
+    before = line_ends(ax, iax, ax.patches[0])
+    positions = [line.get_xydata() for line in ax.lines]
+    if change == "resize":
+        fig.set_size_inches(4, 5)
+    elif change == "tight_layout":
+        ax.set_position([0.05, 0.1, 0.5, 0.6])
+        ax.set_ylabel("A label\nthat is long", fontsize=20)
+        fig.tight_layout()
+    elif change == "limits":
+        ax.set(xlim=(-200_000, 800_000), ylim=(-100_000, 500_000))
+    else:
+        # To the other side of the extent, so different corners have to be connected
+        ax.set_position([0.5, 0.1, 0.45, 0.8])
+        iax.set_position([0.05, 0.3, 0.3, 0.5])
+    fig.canvas.draw()
+    after = line_ends(ax, iax, ax.patches[0])
+    assert not numpy.allclose(positions, [line.get_xydata() for line in ax.lines])
+    assert (before == after) == (change != "move")
+
+
+# The lines reach outside of the map, but shouldn't be counted as part of its size
+def test_detail_lines_do_not_shrink_the_map(new_map):
+    fig, ax = new_map(figsize=(6, 3))
+    iax = fig.add_axes([0.7, 0.3, 0.2, 0.4], xticks=[], yticks=[], xlim=(2e5, 3e5), ylim=(1e5, 2e5))
+    ax.set_position([0.05, 0.1, 0.5, 0.8])
+    before = ax.get_tightbbox().bounds
+    indicate_detail(ax, iax, 3857, 3857)
+    assert ax.get_tightbbox().bounds == pytest.approx(before)
+
+
+# Changing a line while it is being drawn asks for another drawing, so only do so if it has moved
+def test_detail_lines_only_change_when_they_move(new_map, monkeypatch):
+    fig, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
+    indicate_detail(ax, iax, 3857, 3857)
+    fig.canvas.draw()
+    changes = []
+    for line in ax.lines:
+        monkeypatch.setattr(line, "set_data", lambda *args: changes.append(args))
+    fig.canvas.draw()
+    assert changes == []
+    ax.set_xlim(-100_000, 900_000)
+    fig.canvas.draw()
+    assert len(changes) == 2
+
+
+# Working out the layout of a figure is slow, so once is enough
+@pytest.mark.parametrize("function", [indicate_extent, indicate_detail])
+def test_indicators_only_need_one_layout(new_map, monkeypatch, function):
+    fig, ax, iax = map_with_inset(new_map, center=(0.2, 0.2), zoom=(0.7, 0.7))
+    calls = []
+    original = fig.draw_without_rendering
+    monkeypatch.setattr(fig, "draw_without_rendering", lambda: (calls.append(1), original()))
+    function(ax, iax, 3857, 3857)
+    assert len(calls) == 1

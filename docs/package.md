@@ -70,6 +70,8 @@ Three more projects assisted with the creation of this package:
 
 		- **Inset Map**: the lines drawn by `indicate_detail()` and `DetailIndicator` no longer cut through the inset map or its extent ([#31](https://github.com/moss-xyz/matplotlib-map-utils/issues/31), thanks to [@SyedAman10](https://github.com/SyedAman10)!). *The lines may connect different corners than before on your existing maps, and are not drawn at all if one box is inside of the other.*
 
+		- **Inset Map**: the lines drawn by `indicate_detail()` and `DetailIndicator` now reach insets that are outside of the map, and stay connected if the figure is resized or its layout changes ([#32](https://github.com/moss-xyz/matplotlib-map-utils/issues/32)). They are also faster to create.
+
 		- **Inset Map**: insets in a `center` location (such as `upper center`, or `center right`) are now properly centered. *They were off by half of `pad` before, so they will move slightly on your existing maps, including the inset for DC in `inset_usa()`.*
 
 		- **Scale Bar**: changing `text` on an existing `ScaleBar` now updates its `labels` and `units`, as shown in the documentation, instead of doing nothing.

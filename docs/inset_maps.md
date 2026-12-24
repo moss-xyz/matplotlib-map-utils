@@ -563,4 +563,4 @@ for ax,m in zip(axs.flatten(), modifications):
 
 ![demonstrating custom extent indicator options](assets/inset_maps/detail_indicator_custom.png)
 
-The lines connecting the extent indicator to the inset map are determined based on the relative positions of the inset map and its indicator. As of `v3.0.0` (initial release), these are *not* user modifiable.
+The lines connecting the extent indicator to the inset map are determined based on the relative positions of the inset map and its indicator. As of `v3.0.0` (initial release), these are *not* user modifiable. The inset map can be outside of its parent axis, and as of `v4.2.0`, the lines will stay connected if the figure is resized after they are created. *The extent indicator itself isn't updated, so if you change the limits of the inset map, you will need to create a new indicator.*
