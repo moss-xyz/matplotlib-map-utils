@@ -300,27 +300,24 @@ matplotlib.pyplot.close()
 # labels.png
 #------------------------------------------------
 
-# Creating 2x5 subplots
-fig, axs = new_map(2,5, figsize=(25,10))
-# Now we define the different label settings
+# Modifying other elements
 modifications = [
-	# Iterating through the label styles
-	{"style":"major"},
-	{"style":"first_last"},
-	{"style":"last_only"},
-	{"style":"minor_all"},
-	{"style":"minor_first"},
+	{"loc":"above"},
+	{"loc":"below"},
+	{"textcolors":["yellow","red"]},
+	{"rotation":45}, # changing the colors of the divisions
 ]
-# We'll first iterate through each of the two minor_types
-for axc,t in zip(axs, ["all","first"]):
-	for ax,m in zip(axc, modifications):
-		states.query(f"NAME=='Georgia'").plot(ax=ax, color="white")
-		ax.set_aspect(1, adjustable="datalim")
-		scale_bar(ax=ax, location="center", style="ticks", labels={"fontsize":6} | m, 
-						bar={"projection":3857,"max":500,"major_div":2,"minor_div":5,"minor_type":t})
-		ax.set_title(m["style"])
 
-matplotlib.pyplot.savefig("./labels_style.png", bbox_inches="tight")
+# Creating 1x4 subplots
+fig, axs = new_map(1,4, figsize=(20,5))
+
+for ax,m in zip(axs.flatten(), modifications):
+	states.query(f"NAME=='Georgia'").plot(ax=ax)
+	ax.set_aspect(1, adjustable="datalim")
+	scale_bar(ax=ax, location="center", style="ticks", labels={"style":"major"} | m, # changed the style to major here
+			bar={"projection":3857,"max":500,"major_div":5,"minor_div":1,"minor_type":t})
+
+matplotlib.pyplot.savefig("./labels.png", bbox_inches="tight")
 matplotlib.pyplot.close()
 
 #------------------------------------------------

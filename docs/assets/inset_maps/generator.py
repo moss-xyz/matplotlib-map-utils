@@ -131,7 +131,7 @@ matplotlib.pyplot.savefig("./zorder.png", bbox_inches="tight")
 matplotlib.pyplot.close()
 
 #------------------------------------------------
-# locations.png
+# advanced_positioning.png
 #------------------------------------------------
 
 fig, axs = new_map(1,3, figsize=(9,3))
@@ -146,7 +146,7 @@ inset_map(ax=axs[1], location="upper right", imsize=0.8, pad=0.05, coords=(0.5,0
 # Placing the upper left corner of the inset axes on Atlanta, GA, using ax.transData
 inset_map(ax=axs[2], location="upper left", imsize=0.8, pad=0.05, coords=(-9353446,4007500), transform=axs[2].transData, xticks=[], yticks=[])
 
-matplotlib.pyplot.savefig("./locations.png", bbox_inches="tight")
+matplotlib.pyplot.savefig("./advanced_positioning.png", bbox_inches="tight")
 matplotlib.pyplot.close()
 
 #------------------------------------------------
@@ -250,7 +250,7 @@ contiguous.plot(ax=ax, column="ALAND", edgecolor="black", linewidth=0.5,
 # Adding an axis to handle a graph below
 # Don't worry too much about this code, it is quite messy and could be done better, but it should illustrate what is possible
 jenks_land = mapclassify.FisherJenks(contiguous["ALAND"], k=5)
-gax = inset_map(ax, location="lower left", imsize=(1.1,0.3), pad=(0.25,0.5))
+gax = inset_map(ax, location="lower left", imsize=(1.1,0.3), pad=0.2)
 gax.tick_params(labelsize=4)
 gax.bar(x=range(5), height=jenks_land.counts, color=matplotlib.colormaps["Blues"]([0,0.25,0.50,0.75,1]), 
     tick_label=["{:.0e}".format(b) for b in jenks_land.bins], edgecolor="black", linewidth=0.5)
