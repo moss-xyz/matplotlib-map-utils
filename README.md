@@ -8,7 +8,7 @@
 
 **Feedback:** I welcome any and all feedback! See the *Development Notes* below for more details.
 
-**Current Version:** `v4.1.4`, which fixes ten bugs across scale bars, north arrows, and inset maps (see [here](https://moss-xyz.github.io/matplotlib-map-utils/package/#release-notes) for details!). If you made north arrows that rotate to true north using a CRS with `v4.1.0` to `v4.1.2`, please check them, as they were not rotated correctly.
+**Current Version:** `v4.2.0`, which fixes a number of bugs across scale bars, north arrows, and inset maps, and requires Python 3.11 or newer (see [here](https://moss-xyz.github.io/matplotlib-map-utils/package/#release-notes) for details!). Some settings that had little or no effect have been removed, and will now raise an error: `zorder` for the parts of a north arrow, and `pad` for the `labels` and `units` of a scale bar. If you made north arrows that rotate to true north using a CRS with `v4.1.0` to `v4.1.2`, please check them, as they were not rotated correctly.
 
 ---
 

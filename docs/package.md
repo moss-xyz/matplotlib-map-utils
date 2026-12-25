@@ -64,13 +64,13 @@ Three more projects assisted with the creation of this package:
 
 		- *If you were already using `format_int=False`, or a named size for `prop`, your maps may look slightly different, as these settings now take effect.*
 
-	- `v4.2.0` (*in development*):
+	- `v4.2.0`: Fixed a number of bugs, and restructured the code so that it is easier to test and build on. **Some settings that had little or no effect have been removed, and will now raise an error if your code sets them**: `zorder` for the parts of a North Arrow, and `pad` for the `labels` and `units` of a Scale Bar. *Anything that may make your existing maps look different is in italics below.*
 
 		- **Python**: the minimum supported version is now 3.11, as 3.10 reached its end of life in October 2026. Anyone still using Python 3.10 will continue to get `v4.1.4` when installing the package.
 
 		- **Inset Map**: the lines drawn by `indicate_detail()` and `DetailIndicator` no longer cut through the inset map or its extent ([#31](https://github.com/moss-xyz/matplotlib-map-utils/issues/31), thanks to [@SyedAman10](https://github.com/SyedAman10)!). *The lines may connect different corners than before on your existing maps, and are not drawn at all if one box is inside of the other.*
 
-		- **Inset Map**: the lines drawn by `indicate_detail()` and `DetailIndicator` now reach insets that are outside of the map, and stay connected if the figure is resized or its layout changes ([#32](https://github.com/moss-xyz/matplotlib-map-utils/issues/32)). They are also faster to create.
+		- **Inset Map**: the lines drawn by `indicate_detail()` and `DetailIndicator` now reach insets that are outside of the map, and stay connected if the figure is resized or its layout changes ([#32](https://github.com/moss-xyz/matplotlib-map-utils/issues/32)). They are also faster to create. *Lines to an inset that is outside of the map, or touching its edge, were cut off before, and will now be drawn in full.*
 
 		- **Inset Map**: insets in a `center` location (such as `upper center`, or `center right`) are now properly centered. *They were off by half of `pad` before, so they will move slightly on your existing maps, including the inset for DC in `inset_usa()`.*
 
@@ -88,7 +88,7 @@ Three more projects assisted with the creation of this package:
 
 		- **Scale Bar** and **North Arrow**: settings are now only checked when an object is created or a setting is changed, instead of again every time the map is drawn, so any warnings about them are no longer repeated ([#28](https://github.com/moss-xyz/matplotlib-map-utils/issues/28)). Settings can still be edited directly, such as `sb.bar["max"] = 100`, and this now works for the `text` of a scale bar too. *Values set this way aren't checked, so a mistake may cause a less helpful error when the map is drawn.*
 
-		- **North Arrow**: `north_arrow(ax, draw=False)` now returns an arrow of the right size, instead of an invisible one, when `scale` isn't set.
+		- **North Arrow**: `north_arrow(ax, draw=False)` now returns an arrow of the right size, instead of an invisible one, when `scale` isn't set. Editing the `coords` of one arrow directly also no longer changes the default for every other arrow.
 
 		- **Scale Bar** and **North Arrow**: the settings suggested by editors are now generated from the ones that are checked, so they can't become out of date ([#29](https://github.com/moss-xyz/matplotlib-map-utils/issues/29)). Type checkers also now accept `None` wherever the package does.
 
@@ -123,8 +123,6 @@ If I continue development of this project, I will be looking to add or fix the f
 	* Create more styles for the bar, potentially including dual boxes and a sawtooth bar
 
 * **Inset Map:**
-
-	* Clean up the way that connectors are drawn for detail indicators
 
 	* New functionality for placing multiple inset maps at once (with context-aware positioning to prevent overlap with each other)
 
