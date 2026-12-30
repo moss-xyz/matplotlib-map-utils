@@ -263,19 +263,7 @@ def _config_bar_dim(axis: AxisSize, bar_vertical, bar_projection, bar_unit):
             warnings.warn(
                 f"Provided CRS {bar_projection} uses degrees. An attempt will be made at conversion, but there will be accuracy issues: it is recommended that you use a projected CRS instead."
             )
-            ylim = axis.ylim
-            xlim = axis.xlim
-            # Using https://github.com/seangrogan/great_circle_calculator/blob/master/great_circle_calculator/great_circle_calculator.py
-            # If the bar is vertical, we use the midpoint of the longitude (x-axis) and the max and min of the latitude (y-axis)
-            if bar_vertical == True:
-                ax_range = distance_between_points(
-                    ((xlim[0] + xlim[1]) / 2, ylim[0]), ((xlim[0] + xlim[1]) / 2, ylim[1])
-                )
-            # Otherwise, the opposite
-            else:
-                ax_range = distance_between_points(
-                    (xlim[0], (ylim[0] + ylim[1]) / 2), (xlim[1], (ylim[0] + ylim[1]) / 2)
-                )
+            ax_range = _measure_degrees(axis.xlim, axis.ylim, bar_vertical)
             # Setting units_proj to meters now
             units_proj = "m"
 
@@ -330,6 +318,24 @@ def _config_bar_dim(axis: AxisSize, bar_vertical, bar_projection, bar_unit):
                 ax_units = ax_range
 
     return ax_inches, ax_units, units_label
+
+
+# This function finds the width (or height) in metres of a map that is in degrees
+# It follows the line of latitude in the middle of the map, as the shortest line between the two edges can go the other
+# way around the globe, see https://github.com/moss-xyz/matplotlib-map-utils/issues/66
+def _measure_degrees(xlim, ylim, bar_vertical) -> float:
+    latitude = (ylim[0] + ylim[1]) / 2
+    # Limits can go past the edge of the world, because of margins or crossing the 180 degree meridian
+    # but if they are this far past it, then the map isn't in degrees
+    if abs(latitude) >= 90 or max(map(abs, ylim)) > 180 or max(map(abs, xlim)) > 720:
+        raise ValueError(
+            f"bar['projection'] uses degrees, but the limits of the map (x: {xlim[0]:g} to {xlim[1]:g}, y: {ylim[0]:g} to {ylim[1]:g}) can't be in degrees: please set it to the projection that the map is in"
+        )
+    # A degree of latitude is the same length everywhere, but one of longitude gets shorter towards the poles
+    one_degree = distance_between_points((0, 0), (0, 1))
+    if bar_vertical == True:
+        return abs(ylim[1] - ylim[0]) * one_degree
+    return abs(xlim[1] - xlim[0]) * one_degree * math.cos(math.radians(latitude))
 
 
 # This function calculates the optimal length of the entire bar in inches and the user's units

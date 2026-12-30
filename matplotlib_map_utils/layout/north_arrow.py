@@ -35,6 +35,10 @@ def _find_north(crs, reference_point) -> float:
             raise Exception("Invalid CRS Supplied") from err
     # Converting to the geodetic version of the CRS supplied
     gd_proj = og_proj.as_geodetic()
+    # For a rotated pole that is still rotated, so north would always be up: this gets the CRS it was rotated from
+    # see https://github.com/moss-xyz/matplotlib-map-utils/issues/67
+    if gd_proj.is_derived:
+        gd_proj = cartopy.crs.CRS(gd_proj.source_crs)
     # Converting reference point to the geodetic system
     reference_point_gd = gd_proj.transform_point(reference_point[0], reference_point[1], og_proj)
     # Converting the coordinates BACK to the original system
