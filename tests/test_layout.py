@@ -3,6 +3,7 @@
 # as numbers, without drawing anything
 ############################################################
 
+import math
 import pathlib
 
 import pyproj
@@ -10,7 +11,7 @@ import pytest
 
 from matplotlib_map_utils.layout.inset_map import _connect_corners, _find_extent, _place_inset
 from matplotlib_map_utils.layout.north_arrow import _find_north
-from matplotlib_map_utils.layout.scale_bar import AxisSize, _layout_bar
+from matplotlib_map_utils.layout.scale_bar import AxisSize, _layout_bar, _measure_degrees
 from matplotlib_map_utils.validation import scale_bar as sbt
 
 ### SCALE BAR ###
@@ -107,6 +108,29 @@ def test_vertical_bars_use_the_height():
     assert layout_bar(bar={"rotation": 90}) == layout_bar()
 
 
+# A degree is ~111.2km, or half of that for a degree of longitude at 60 degrees north
+@pytest.mark.parametrize(
+    "xlim, ylim, across, up",
+    [
+        ((-180, 180), (-90, 90), 360, 180),
+        ((180, -180), (90, -90), 360, 180),  # inverted
+        ((-130, 130), (-10, 10), 260, 20),
+        ((0, 360), (-90, 90), 360, 180),
+        ((-198, 198), (-99, 99), 396, 198),  # the whole world, with matplotlib's default margins
+        ((150, 200), (50, 70), 25, 20),  # crosses the 180 degree meridian
+    ],
+)
+def test_measure_degrees(xlim, ylim, across, up):
+    assert _measure_degrees(xlim, ylim, False) == pytest.approx(across * 111_195, rel=1e-3)
+    assert _measure_degrees(xlim, ylim, True) == pytest.approx(up * 111_195, rel=1e-3)
+
+
+@pytest.mark.parametrize("xlim, ylim", [((0, 500_000), (0, 50)), ((0, 50), (0, 250_000)), ((0, 50), (80, 120))])
+def test_limits_that_are_not_degrees(xlim, ylim):
+    with pytest.raises(ValueError, match="can't be in degrees"):
+        _measure_degrees(xlim, ylim, False)
+
+
 ### NORTH ARROW ###
 
 
@@ -121,6 +145,16 @@ def test_north_tilts_away_from_the_middle():
     west, east = _find_north(crs, (-2_000_000, 1_500_000)), _find_north(crs, (2_000_000, 1_500_000))
     assert west < -10
     assert east == pytest.approx(-west)
+
+
+# North is always up in the rotated coordinates, so this has to use the real ones
+def test_north_with_a_rotated_pole():
+    crs = pyproj.CRS("+proj=ob_tran +o_proj=longlat +o_lon_p=0 +o_lat_p=37.5 +lon_0=357.5 +ellps=WGS84 +type=crs")
+    to_rotated = pyproj.Transformer.from_crs(4326, crs, always_xy=True)
+    (x, north_x), (y, north_y) = to_rotated.transform([20, 20], [57, 57.01])
+    expected = -math.degrees(math.atan2(north_x - x, north_y - y))
+    assert expected == pytest.approx(17.89, abs=0.01)
+    assert _find_north(crs, (x, y)) == pytest.approx(expected, abs=0.01)
 
 
 ### INSET MAP ###
