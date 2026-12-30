@@ -100,7 +100,7 @@ Three more projects assisted with the creation of this package:
 
 		- **Utils**: `USA.filter()` no longer crashes when there is another filter after one that didn't match anything, and `valid=False` now returns the invalid entries (such as the old FIPS code for Guam) instead of nothing. *This also means that `valid=None` now includes them, as well as the valid ones.*
 
-	- `v4.2.1` (*in development*): Fixed two bugs with calculations that are based on the projection of the map:
+	- `v4.2.1`: Fixed two bugs with calculations that are based on the projection of the map:
 
 		- **Scale Bar**: bars on maps in degrees (such as `4326`) are now the correct length if the map is more than 180° wide, and no longer crash if it crosses the 180° meridian or goes past the edges of the world ([#66](https://github.com/moss-xyz/matplotlib-map-utils/issues/66)). **If you have made a map like this, please check its scale bar**: on a map of the whole world, it could be labelled as a few metres long. *Bars on other maps in degrees may change very slightly, by about 0.3% on a map that is 20° wide.* If the limits of the map can't be in degrees, the error now says to check `projection`.
 
